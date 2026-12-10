@@ -1,9 +1,9 @@
 /**
- * Local model-label plugin — browser half.
+ * dsh-model-badge — browser half.
  *
  * Contributes to the `conversation.input.model.label` slot owned by
  * @deepseek-ai/dsh-client-ui-model-selection, so the composer trigger, the
- * current-model menu row, and every model option can show inline badges after
+ * current-model menu row, and every model option can show inline badges beside
  * the model name.
  *
  * Badge rules come from this plugin's own config (`labels`), read through the
@@ -12,13 +12,16 @@
  * `settings/document-updated`. Editing `labels` in cordis.patch.yml therefore
  * updates the badges live — no restart, no generated bundle.
  *
- * The slot is `single`, so whoever occupies it replaces the shipped
- * @deepseek-ai/dsh-client-ui-deepseek-model-label-1017 occupant: the official
- * Flash marker is restated in BUILTIN_RULES below.
+ * The slot is `single`, and a contribution replaces everything the selector
+ * would draw by itself: the catalog name and the `model.badge` its catalog
+ * declares for the model. This plugin therefore renders both — one badge list on
+ * the selector's own side (leading the name in the trigger, trailing it in
+ * menus) holding the catalog badge first and the configured pills after it —
+ * and adds nothing the catalog and the configuration do not state.
  *
  * Occupancy follows the rules, not the plugin: with no usable rules this
- * plugin registers nothing, leaving the shipped occupant (and every other
- * default) exactly as an installation without this plugin.
+ * plugin registers nothing, leaving the selector's own rendering exactly as an
+ * installation without this plugin.
  *
  * Rendering follows the harness plugin practices: no Harness Client package is
  * required as a module (they change without notice and a throw blanks the slot
@@ -50,14 +53,19 @@ window.__ModuleLoader__.load({
 		 * this list, so a tone added, renamed, or retuned here changes both at
 		 * once. `label` is the picker's display name; `token` the theme alias,
 		 * `mix` its tint strength, and `fallback` the literal colour used when a
-		 * token is renamed upstream.
+		 * token is renamed upstream. `background` names the fill token of a tone
+		 * the Harness paints with a flat surface instead of a tint.
+		 *
+		 * Every value mirrors the Harness tag stylesheet, so a catalog badge this
+		 * plugin draws for a `neutral`, `info`, `success`, or `warning` model looks
+		 * exactly like the one the selector draws when nobody occupies the seat.
 		 */
 		const TONES = [
 			{ id: "info", label: "Blue", token: "--dsw-alias-state-business-primary", mix: "10%", fallback: "#7aaaff" },
 			{ id: "success", label: "Green", token: "--dsw-alias-state-success-primary", mix: "10%", fallback: "#3ddc97" },
 			{ id: "warning", label: "Amber", token: "--dsw-alias-state-warn-primary", mix: "12%", fallback: "#f0b429" },
 			{ id: "danger", label: "Red", token: "--dsw-alias-state-error-primary", mix: "10%", fallback: "#ff6b6b" },
-			{ id: "neutral", label: "Grey", token: "--dsw-alias-label-secondary", mix: "10%", fallback: "#8b8d93" }
+			{ id: "neutral", label: "Grey", token: "--dsw-alias-label-secondary", mix: "10%", fallback: "#8b8d93", background: "--dsw-alias-bg-module-platform" }
 		];
 		const TONE_BY_ID = Object.fromEntries(TONES.map((tone) => [tone.id, tone]));
 
@@ -86,7 +94,7 @@ window.__ModuleLoader__.load({
 			loading: "正在读取配置…",
 			unavailable: "Host 未提供该项配置，插件可能未启用。",
 			hint: "规则按顺序匹配，一条规则渲染一个胶囊。留空模型表示该 provider 下的全部模型。",
-			empty: "还没有规则。没有规则时，插件不显示任何胶囊，内置标记保持原样。",
+			empty: "还没有规则。没有规则时，插件不占用模型名称，模型选择器按目录自己渲染名称和角标。",
 			addRule: "添加规则",
 			readOnly: "本部署的设置为只读。",
 			unsaved: "有未保存的修改。",
@@ -119,7 +127,7 @@ window.__ModuleLoader__.load({
 			loading: "Reading configuration…",
 			unavailable: "The Host does not serve this configuration; the plugin may be disabled.",
 			hint: "Rules match in order, and each matching rule draws one badge. A blank model matches every model of that provider.",
-			empty: "No rules yet. Without rules the plugin draws no badge and the built-in marker stays as shipped.",
+			empty: "No rules yet. Without rules the plugin leaves the model name alone and the selector renders the catalog name and badge itself.",
 			addRule: "Add rule",
 			readOnly: "Settings are read-only on this deployment.",
 			unsaved: "Unsaved changes.",
@@ -173,16 +181,17 @@ window.__ModuleLoader__.load({
 		const labelCss = [
 			".dsh-model-badge-label{vertical-align:baseline;white-space:nowrap;align-items:center;gap:4px;display:inline-flex;min-width:0;max-width:100%}",
 			".dsh-model-badge-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-			".dsh-model-badge-pill{display:inline-flex;align-items:center;flex:none;border-radius:999px;corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--dsh-mb-fg) var(--dsh-mb-mix),transparent);color:var(--dsh-mb-fg)}"
+			".dsh-model-badge-pill{display:inline-flex;align-items:center;flex:none;border-radius:999px;corner-shape:round;padding:1px 8px;font-size:11px;line-height:17px;font-weight:500;white-space:nowrap;background:var(--dsh-mb-bg,color-mix(in srgb,var(--dsh-mb-fg) var(--dsh-mb-mix),transparent));color:var(--dsh-mb-fg)}"
 		].join("");
 
 		/**
-		 * Resolve a configured colour into the two custom properties the badge
+		 * Resolve a configured colour into the custom properties the badge
 		 * stylesheet reads. The composer label and the configuration page's preview
 		 * both call this, so a colour can never render one way in the page and
 		 * another in the composer.
 		 *
-		 *   a known tone name  → its alias token and that tone's mix
+		 *   a known tone name  → its alias token and that tone's mix, plus the flat
+		 *                        fill token when the tone has one
 		 *   a `--dsw-*` token  → that token at the info mix
 		 *   any other string   → a literal CSS colour at the info mix
 		 *
@@ -193,7 +202,14 @@ window.__ModuleLoader__.load({
 			const known = typeof color === "string" && Object.prototype.hasOwnProperty.call(TONE_BY_ID, color);
 			if (known) {
 				const tone = TONE_BY_ID[color];
-				return { "--dsh-mb-fg": "var(" + tone.token + ", " + tone.fallback + ")", "--dsh-mb-mix": tone.mix };
+				const style = { "--dsh-mb-fg": "var(" + tone.token + ", " + tone.fallback + ")", "--dsh-mb-mix": tone.mix };
+				if (tone.background !== undefined) {
+					// The flat fill keeps the badge readable when the tint token is
+					// renamed: falling back to the tint reproduces the older look.
+					style["--dsh-mb-bg"] = "var(" + tone.background
+						+ ", color-mix(in srgb, var(" + tone.token + ", " + tone.fallback + ") " + tone.mix + ", transparent))";
+				}
+				return style;
 			}
 			if (typeof color === "string" && color.length > 0) {
 				const fg = color.startsWith("--dsw-") ? "var(" + color + ", " + info.fallback + ")" : color;
@@ -203,16 +219,17 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * One badge as the shipped marker draws it: a tag carrying the text and a
-		 * tone. The composer label and the configuration preview both render this,
-		 * so a badge looks the same in both places.
+		 * One badge: a tag carrying the text and a tone. Both the catalog badge
+		 * and a configured pill render through it, and the configuration preview
+		 * renders the configured ones, so a badge looks the same in every place.
 		 *
 		 * Colour always arrives through the two custom properties `pillStyle`
 		 * sets, for every tone and not just a custom one. The host's `data-tone`
 		 * table is scoped to its own `Tag` class (`._tag_…[data-tone=info]`), so
 		 * a `data-tone` on this span would never paint anything; the attribute
 		 * stays as the semantic record of the tone.
-		 * @param rule - one matched badge rule.
+		 * @param rule - one badge: a matched configuration rule, or the catalog
+		 * badge shaped the same way (`{ badge, color }`).
 		 */
 		function pill(rule) {
 			return jsx("span", {
@@ -226,21 +243,9 @@ window.__ModuleLoader__.load({
 
 		//#region rules
 		/**
-		 * What the shipped @deepseek-ai/dsh-client-ui-deepseek-model-label-1017
-		 * occupant renders, restated here because occupying this `single` slot
-		 * replaces it. These rules are consulted only after the configured ones
-		 * miss, so a configuration that adds local badges keeps the official Flash
-		 * marker without having to repeat it.
-		 */
-		const BUILTIN_RULES = [
-			{ provider: "deepseek-official", model: "deepseek-flash", name: "DeepSeek-V4.1-Flash", badge: "1017" },
-			{ provider: "deepseek-account", model: "deepseek-flash", name: "DeepSeek-V4.1-Flash", badge: "1017" }
-		];
-
-		/**
 		 * Keep the usable rules of one settings section. An unset or empty
-		 * `labels` yields no rules, which is what leaves the slot to the shipped
-		 * occupant.
+		 * `labels` yields no rules, which is what leaves the seat to the
+		 * selector's own rendering.
 		 * @param {unknown} value - one settings section value.
 		 */
 		function readRules(value) {
@@ -260,51 +265,99 @@ window.__ModuleLoader__.load({
 			});
 		}
 
-		/**
-		 * Resolve one model's badges: every matching configured rule in order.
-		 * When none match and this plugin is active, fall back to the built-in
-		 * rules it would otherwise drop.
-		 * @returns badges to render, possibly empty.
-		 */
-		function badgesFor(rules, provider, model) {
-			const configured = matching(rules, provider, model);
-			if (configured.length > 0) return configured;
-			return rules.length > 0 ? matching(BUILTIN_RULES, provider, model) : [];
-		}
-
 		/** Whether a snapshot for this entry yields at least one usable rule. */
 		function servesRules(snapshot) {
 			return snapshot !== null && typeof snapshot === "object" && readRules(snapshot.value).length > 0;
 		}
 		//#endregion
 
+		//#region catalog badge
+		/**
+		 * Resolve one catalog badge's text for the active language.
+		 *
+		 * The catalog spells a badge as one literal or as translations keyed by
+		 * lowercase language id (`model.badge.text`). Resolution rides the locale
+		 * service this plugin already binds for its own copy, so the selector and
+		 * this label follow the same fallback chain; a literal stays verbatim and
+		 * a map without a usable entry resolves nothing, which draws no badge.
+		 * @param text - the catalog badge's `text` field.
+		 * @returns the visible text, or undefined when none is available.
+		 */
+		function resolveBadgeText(text) {
+			const locale = pageCtx === undefined ? undefined : pageCtx.locale;
+			if (locale !== undefined && typeof locale.resolveText === "function") {
+				try {
+					const resolved = locale.resolveText(text);
+					if (typeof resolved === "string" && resolved.length > 0) return resolved;
+				} catch (error) {
+					console.error("dsh-model-badge: could not resolve a catalog badge text", error);
+				}
+			}
+			if (typeof text === "string") return text.length > 0 ? text : undefined;
+			if (text !== null && typeof text === "object" && typeof text.en === "string" && text.en.length > 0) return text.en;
+			return undefined;
+		}
+
+		/**
+		 * The badge the model catalog declares for one model, shaped like a rule
+		 * so it renders through the same pill.
+		 *
+		 * A contribution to this `single` seat replaces the selector's own
+		 * rendering, catalog badge included: the selector draws `model.badge`
+		 * itself whenever nobody occupies the seat. Restating it here is what
+		 * keeps an occupying plugin from silently dropping a marker the product
+		 * does show — the DeepSeek listing's version tag, for instance.
+		 * @param model - the catalog entry carried by the seat's owner props.
+		 * @returns the badge to draw, or undefined when the catalog declares none.
+		 */
+		function catalogBadge(model) {
+			const badge = model !== null && typeof model === "object" ? model.badge : undefined;
+			if (badge === null || typeof badge !== "object") return undefined;
+			const text = resolveBadgeText(badge.text);
+			if (text === undefined) return undefined;
+			// The catalog parser keeps an absent or unrecognized tone at the least
+			// emphasis, `neutral`; mirror that rather than inventing an emphasis.
+			const known = typeof badge.tone === "string" && Object.prototype.hasOwnProperty.call(TONE_BY_ID, badge.tone);
+			return { badge: text, color: known ? badge.tone : "neutral" };
+		}
+		//#endregion
+
 		//#region component
 		/**
-		 * Render the catalog name unchanged, or the name plus every badge — with
-		 * the marker's own markup: label, name span, a space, then the tag.
+		 * Render the catalog name with every badge this model carries — the
+		 * catalog badge first, then the matching configured rules in order.
+		 *
+		 * The selector's own rule places a badge before the name in the trigger and
+		 * after it in menus and options; configured pills take the same side, so a
+		 * label reads as one list of badges on the selector's badge side rather
+		 * than two different conventions. A model with no badge renders the bare
+		 * catalog name, exactly as the selector would.
+		 *
 		 * Non-interactive: the model selector owns clicks, focus and selection.
 		 *
-		 * The slot declares `inject` in apply(), so `provider` and `model` carry
-		 * the catalog identities. A bare `undefined` is still possible right
-		 * after a declaration change, and a throw here blanks the model selector
-		 * itself: fall back to the catalog name rather than to an error.
+		 * The owner props carry `provider`, `model`, `placement` and `selected`.
+		 * A bare `undefined` is still possible right after a declaration change,
+		 * and a throw here blanks the model selector itself: fall back to the
+		 * catalog name rather than to an error.
+		 *
+		 * The slot outlet re-renders its occupant on every locale change, which is
+		 * what re-resolves a translated badge text while the label stays up.
 		 */
-		function LocalModelLabel({ provider, model }) {
+		function LocalModelLabel({ provider, model, placement }) {
 			const snapshot = React.useSyncExternalStore(subscribeRules, readSnapshot, readSnapshot);
 			const name = model !== null && typeof model === "object" ? model.name : undefined;
 			if (provider === undefined || model === undefined) return name;
-			const badges = badgesFor(readRules(snapshot.value), provider, model);
+			const catalog = catalogBadge(model);
+			const badges = catalog === undefined
+				? matching(readRules(snapshot.value), provider, model)
+				: [catalog, ...matching(readRules(snapshot.value), provider, model)];
 			if (badges.length === 0) return name;
-			const [first, ...rest] = badges;
-			return jsxs("span", {
-				className: "dsh-model-badge-label",
-				children: [
-					jsx("span", { className: "dsh-model-badge-name", children: name }),
-					" ",
-					pill(first),
-					...rest.map((rule) => pill(rule))
-				]
-			});
+			const leads = placement === "trigger";
+			const children = [];
+			if (leads) children.push(...badges.map((rule) => pill(rule)));
+			children.push(jsx("span", { className: "dsh-model-badge-name", children: name }));
+			if (!leads) children.push(...badges.map((rule) => pill(rule)));
+			return jsxs("span", { className: "dsh-model-badge-label", children });
 		}
 		//#endregion
 
@@ -493,9 +546,10 @@ window.__ModuleLoader__.load({
 					try {
 						disposeSlot = ctx.slots.inject("conversation.input.model.label", () => ctx.slots.register({
 							name: "conversation.input.model.label",
-							// This slot is `single`, and the shipped 1017 occupant sits
-							// at priority 0. Take a lower number to shadow it: the
-							// registry rejects a second occupant at the same priority.
+							// This slot is `single`, and the registry refuses a second
+							// occupant at the same priority. A lower number marks this
+							// claim as the extension, so a first-party occupant at the
+							// default priority keeps the seat instead of colliding here.
 							priority: -1,
 							// A slot's `inject` reaches only the entries that slot itself
 							// declares, so declare what this plugin's own label needs.

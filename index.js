@@ -37,9 +37,10 @@ export const Config = z.object({
 	 * browser and an edit applies without a restart.
 	 *
 	 * Empty (the default) means "add nothing": the browser half then registers
-	 * no occupant, and the shipped 1017 label keeps rendering. Only the rules
-	 * this plugin is supposed to add belong here — the official DeepSeek Flash
-	 * marker is part of the browser half's fallback, not of this list.
+	 * no occupant, and the model selector keeps rendering the catalog name and
+	 * the badge its catalog declares. Only the rules this plugin is supposed to
+	 * add belong here — a badge the catalog already declares is drawn by the
+	 * browser half as part of the base label, not restated in this list.
 	 */
 	labels: z.array(LabelRule).default([]).volatile()
 });
