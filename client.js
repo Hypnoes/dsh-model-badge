@@ -14,10 +14,10 @@
  *
  * The slot is `single`, and a contribution replaces everything the selector
  * would draw by itself: the catalog name and the `model.badge` its catalog
- * declares for the model. This plugin therefore renders both — one badge list on
- * the selector's own side (leading the name in the trigger, trailing it in
- * menus) holding the catalog badge first and the configured pills after it —
- * and adds nothing the catalog and the configuration do not state.
+ * declares for the model. This plugin therefore renders both — the catalog
+ * badge where the selector places it (leading the trigger, trailing menus) and
+ * its own configured pills after the name — and adds nothing the catalog and
+ * the configuration do not state.
  *
  * Occupancy follows the rules, not the plugin: with no usable rules this
  * plugin registers nothing, leaving the selector's own rendering exactly as an
@@ -324,14 +324,16 @@ window.__ModuleLoader__.load({
 
 		//#region component
 		/**
-		 * Render the catalog name with every badge this model carries — the
-		 * catalog badge first, then the matching configured rules in order.
+		 * Render the catalog name with every badge this model carries: the catalog
+		 * badge where the selector places it — before the name in the trigger, after
+		 * it in menus and options — and every matching configured pill after the
+		 * name. A model with no badge renders the bare catalog name, exactly as the
+		 * selector would.
 		 *
-		 * The selector's own rule places a badge before the name in the trigger and
-		 * after it in menus and options; configured pills take the same side, so a
-		 * label reads as one list of badges on the selector's badge side rather
-		 * than two different conventions. A model with no badge renders the bare
-		 * catalog name, exactly as the selector would.
+		 * Configured pills are an addition the product has no equivalent for, so
+		 * they take one fixed side (after the name) instead of moving with the
+		 * catalog badge; the name therefore stays the leading text in every
+		 * placement, and only a catalog badge can precede it.
 		 *
 		 * Non-interactive: the model selector owns clicks, focus and selection.
 		 *
@@ -348,15 +350,14 @@ window.__ModuleLoader__.load({
 			const name = model !== null && typeof model === "object" ? model.name : undefined;
 			if (provider === undefined || model === undefined) return name;
 			const catalog = catalogBadge(model);
-			const badges = catalog === undefined
-				? matching(readRules(snapshot.value), provider, model)
-				: [catalog, ...matching(readRules(snapshot.value), provider, model)];
-			if (badges.length === 0) return name;
-			const leads = placement === "trigger";
+			const badges = matching(readRules(snapshot.value), provider, model);
+			if (catalog === undefined && badges.length === 0) return name;
+			const leads = catalog !== undefined && placement === "trigger";
 			const children = [];
-			if (leads) children.push(...badges.map((rule) => pill(rule)));
+			if (leads) children.push(pill(catalog));
 			children.push(jsx("span", { className: "dsh-model-badge-name", children: name }));
-			if (!leads) children.push(...badges.map((rule) => pill(rule)));
+			if (catalog !== undefined && !leads) children.push(pill(catalog));
+			for (const rule of badges) children.push(pill(rule));
 			return jsxs("span", { className: "dsh-model-badge-label", children });
 		}
 		//#endregion

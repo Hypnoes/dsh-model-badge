@@ -13,9 +13,8 @@
   text resolves through the Harness locale service, its tone reuses the plugin's tone
   table, and it keeps the selector's placement (before the name in the trigger, after it
   in menus and options). An absent or unrecognized tone keeps the catalog parser's least
-  emphasis, `neutral`. Configured pills take the same side as the catalog badge — before
-  the name in the trigger, after it in menus and options — so a label is one ordered badge
-  list rather than two conventions.
+  emphasis, `neutral`. Configured pills stay after the name in every placement, so only a
+  catalog badge can precede it.
 - A model whose catalog declares no badge now shows no badge. The built-in rules that
   produced a fixed `1017` pill on `deepseek-flash` are gone: the shipped catalog declares
   no badge for `DeepSeek-V4.1-Flash`, and the product no longer ships one. Add a rule for

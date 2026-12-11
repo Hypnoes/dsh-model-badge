@@ -26,10 +26,8 @@ Three behavioural rules:
   releases shipped was removed from the product in `0.2.1-rc.2`, and this plugin does not
   bring it back.
 - **A model may carry several badges.** Every matching rule renders one pill, in
-  configuration order, on the selector's own badge side: before the name in the trigger,
-  after it in menus and options. The official catalog carries one optional badge per
-  model; several is this plugin's extension, and the whole label reads as that one ordered
-  list.
+  configuration order, after the catalog name. The official catalog carries one optional
+  badge per model; several is this plugin's extension.
 
 ## Install
 
@@ -102,11 +100,11 @@ Badge geometry and tones are copied from the Harness' own tag stylesheet
 (`border-radius:999px`, `padding:1px 8px`, `font-size:11px`, `line-height:17px`,
 `color-mix(... 10%, transparent)`), so a badge is visually indistinguishable from a
 first-party one. A contribution replaces the selector's own rendering, catalog badge
-included, so the label becomes one ordered badge list: the catalog badge first, then the
-configured pills, all of them leading the name in the trigger and trailing it in menus
-and options. No Harness Client package is imported — the plugin draws the pill itself and
-styles it only with `--dsw-alias-*` tokens. `dsh.client.inject` only orders plugin
-activation; it is not a runtime dependency.
+included: the catalog badge keeps the selector's position (leading the trigger, trailing
+menus and options), the configured pills follow the name, and the name stays the leading
+text in every placement. No Harness Client package is imported — the plugin draws the pill
+itself and styles it only with `--dsw-alias-*` tokens. `dsh.client.inject` only orders
+plugin activation; it is not a runtime dependency.
 
 ## Known limitations
 
@@ -119,10 +117,11 @@ activation; it is not a runtime dependency.
 - **The catalog badge is restated, not inherited.** Claiming the seat replaces the
   selector's own rendering, badge included, so the plugin draws `model.badge` itself:
   its text is resolved through the Harness locale service (a literal, or the translation
-  for the active language), its tone reuses the plugin's own tone table, and it leads the
-  label list ahead of the configured pills. A badge the catalog does not declare is not
-  drawn — the fixed `1017` marker that older releases shipped was removed upstream, and
-  this plugin does not reintroduce it. Add a rule to a model if you still want that pill.
+  for the active language), its tone reuses the plugin's own tone table, and it keeps the
+  selector's own position ahead of the configured pills. A badge the catalog does not
+  declare is not drawn — the fixed `1017` marker that older releases shipped was removed
+  upstream, and this plugin does not reintroduce it. Add a rule to a model if you still
+  want that pill.
 
 - **Pills are text, not actions.** The seat is inline content; clicks, focus and
   selection stay with the model selector.
