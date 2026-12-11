@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-badge",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Configurable version badges next to model names in the DeepSeek Harness composer model selector.",
   "license": "MIT",
   "type": "module",
@@ -29,6 +29,9 @@
     "README.zh.md",
     "CHANGELOG.md"
   ],
+  "scripts": {
+    "test": "node --test"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

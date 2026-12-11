@@ -124,6 +124,10 @@ cordis.patch.yml 的 labels
   样式表、插件卸载时移除；页面只在自己挂载期间安装自己的样式表。模块仅仅是加载、未生效时
   不会向文档写入任何东西。
 
+- **每个浏览器 bundle 都以自身的注册语句开头。** Harness 只把客户端代码当作
+  `window.__ModuleLoader__.load({ id, factory })` 注册来加载，因此两个 bundle 都以这条语句开头，
+  模块说明写进注册内部；任一 bundle 的开头注册发生变化时 `npm test` 会失败。
+
 已在 `@deepseek-ai/dsh-desktop-runtime` **0.2.2-rc.5** 上验证。
 
 ## 文件结构
@@ -133,6 +137,7 @@ cordis.patch.yml 的 labels
 | `index.js` | Host 侧：声明 `Config`，关闭自动生成的通用表单 |
 | `client.js` | 浏览器侧：启用即占用座位、读配置、绘制配置的胶囊，注册配置页入口，并提供两侧共用的文案 |
 | `client.settings.js` | 配置页，包内 client chunk，经 `require.async` 按需加载 |
+| `test/bundle-shape.test.js` | 检查每个 bundle 开头的注册语句、其 id 与 factory，以及两个 bundle 拼成同一个 batch 时都能送达注册（`npm test`） |
 | `cordis.patch.yml` | 挂载插件用的 bundle patch |
 | `locale/*.json` | 显示名称与描述 |
 | `icon.svg` | 插件图标 |
