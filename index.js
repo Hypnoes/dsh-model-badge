@@ -36,11 +36,10 @@ export const Config = z.object({
 	 * badge, in this order. Volatile so the settings seam serves them to the
 	 * browser and an edit applies without a restart.
 	 *
-	 * Empty (the default) means "add nothing": the browser half then registers
-	 * no occupant, and the model selector keeps rendering the catalog name and
-	 * the badge its catalog declares. Only the rules this plugin is supposed to
-	 * add belong here — a badge the catalog already declares is drawn by the
-	 * browser half as part of the base label, not restated in this list.
+	 * Empty (the default) means "no badges": the browser half still occupies the
+	 * label seat — that is what keeps the catalog's own badge off the label —
+	 * and draws the bare catalog name for every model. Only rules belong here;
+	 * the catalog badge is never restated, because the plugin suppresses it.
 	 */
 	labels: z.array(LabelRule).default([]).volatile()
 });

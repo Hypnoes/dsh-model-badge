@@ -1,26 +1,19 @@
 # Changelog
 
-## 1.2.0 - 2026-12-10
+## 1.2.0 - 2026-12-11
 
 ### Changed
 
-- The model-label seat renders the badge the model catalog declares, instead of restating
-  a removed official marker. Harness `0.2.1-rc.2` deleted
-  `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`, and the selector now draws
-  `model.badge` — a catalog-authored tag that may be localized — itself whenever the
-  `single` `conversation.input.model.label` seat has no occupant. Claiming that seat
-  replaces the selector's own rendering, so this plugin draws the catalog badge too: its
-  text resolves through the Harness locale service, its tone reuses the plugin's tone
-  table, and it keeps the selector's placement (before the name in the trigger, after it
-  in menus and options). An absent or unrecognized tone keeps the catalog parser's least
-  emphasis, `neutral`. Configured pills stay after the name in every placement, so only a
-  catalog badge can precede it.
-- A model whose catalog declares no badge now shows no badge. The built-in rules that
-  produced a fixed `1017` pill on `deepseek-flash` are gone: the shipped catalog declares
-  no badge for `DeepSeek-V4.1-Flash`, and the product no longer ships one. Add a rule for
-  that model to restore the pill deliberately.
-- The label re-renders when the UI language changes, so a catalog badge published as
-  translations follows the language without a restart.
+- The plugin is the only source of model badges while it is enabled. It claims the
+  `conversation.input.model.label` seat unconditionally — with or without rules — and
+  draws the catalog name followed by the matching configured pills, so the selector's own
+  rendering, the badge the model catalog declares, is never drawn. With no rules
+  configured, no model shows any badge; a model without a matching rule shows its bare
+  catalog name. Disabling the plugin restores the official badge.
+- The removed official marker is not restated. Harness `0.2.1-rc.2` deleted
+  `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`, and the built-in rules that
+  produced a fixed `1017` pill on `deepseek-flash` are gone with it; add a rule for that
+  model to restore the pill deliberately.
 - Pills stay locally drawn rather than rendering the host `Tag` component. The multi-badge
   list is already a deliberate extension of the official one-badge model, so the plugin
   keeps its cosmetic details decoupled from the Harness module table and version; geometry
@@ -30,8 +23,7 @@
 
 - A `neutral` badge paints the Harness tag's own neutral surface
   (`--dsw-alias-bg-module-platform`, with the previous tint as the fallback) instead of a
-  10% tint of the secondary label colour, so a catalog badge drawn for a neutral-tone
-  model looks like the one the selector draws itself.
+  10% tint of the secondary label colour.
 
 ## 1.1.1 - 2026-11-07
 

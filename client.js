@@ -13,15 +13,12 @@
  * updates the badges live — no restart, no generated bundle.
  *
  * The slot is `single`, and a contribution replaces everything the selector
- * would draw by itself: the catalog name and the `model.badge` its catalog
- * declares for the model. This plugin therefore renders both — the catalog
- * badge where the selector places it (leading the trigger, trailing menus) and
- * its own configured pills after the name — and adds nothing the catalog and
- * the configuration do not state.
- *
- * Occupancy follows the rules, not the plugin: with no usable rules this
- * plugin registers nothing, leaving the selector's own rendering exactly as an
- * installation without this plugin.
+ * would draw by itself — the catalog name and the `model.badge` its catalog
+ * declares. This plugin claims the seat for as long as it is enabled, so it is
+ * the only source of model badges: it renders the configured pills and nothing
+ * else, and a model without a matching rule shows its bare catalog name even
+ * when the catalog declares a badge. Disabling the plugin is what restores the
+ * official badge.
  *
  * Rendering follows the harness plugin practices: no Harness Client package is
  * required as a module (they change without notice and a throw blanks the slot
@@ -56,9 +53,8 @@ window.__ModuleLoader__.load({
 		 * token is renamed upstream. `background` names the fill token of a tone
 		 * the Harness paints with a flat surface instead of a tint.
 		 *
-		 * Every value mirrors the Harness tag stylesheet, so a catalog badge this
-		 * plugin draws for a `neutral`, `info`, `success`, or `warning` model looks
-		 * exactly like the one the selector draws when nobody occupies the seat.
+		 * Every value mirrors the Harness tag stylesheet, so a configured pill in
+		 * any of these tones is indistinguishable from a first-party tag.
 		 */
 		const TONES = [
 			{ id: "info", label: "Blue", token: "--dsw-alias-state-business-primary", mix: "10%", fallback: "#7aaaff" },
@@ -94,7 +90,7 @@ window.__ModuleLoader__.load({
 			loading: "正在读取配置…",
 			unavailable: "Host 未提供该项配置，插件可能未启用。",
 			hint: "规则按顺序匹配，一条规则渲染一个胶囊。留空模型表示该 provider 下的全部模型。",
-			empty: "还没有规则。没有规则时，插件不占用模型名称，模型选择器按目录自己渲染名称和角标。",
+			empty: "还没有规则。没有规则时，所有模型都不显示任何胶囊（包括官方目录角标）—— 插件启用期间由它独占徽标。",
 			addRule: "添加规则",
 			readOnly: "本部署的设置为只读。",
 			unsaved: "有未保存的修改。",
@@ -127,7 +123,7 @@ window.__ModuleLoader__.load({
 			loading: "Reading configuration…",
 			unavailable: "The Host does not serve this configuration; the plugin may be disabled.",
 			hint: "Rules match in order, and each matching rule draws one badge. A blank model matches every model of that provider.",
-			empty: "No rules yet. Without rules the plugin leaves the model name alone and the selector renders the catalog name and badge itself.",
+			empty: "No rules yet. While the plugin is enabled it owns the badge: with no rules, no model shows any badge, the catalog's own included.",
 			addRule: "Add rule",
 			readOnly: "Settings are read-only on this deployment.",
 			unsaved: "Unsaved changes.",
@@ -219,17 +215,16 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * One badge: a tag carrying the text and a tone. Both the catalog badge
-		 * and a configured pill render through it, and the configuration preview
-		 * renders the configured ones, so a badge looks the same in every place.
+		 * One badge: a tag carrying the text and a tone. The composer label and the
+		 * configuration preview both render through it, so a configured pill looks
+		 * the same in both places.
 		 *
 		 * Colour always arrives through the two custom properties `pillStyle`
 		 * sets, for every tone and not just a custom one. The host's `data-tone`
 		 * table is scoped to its own `Tag` class (`._tag_…[data-tone=info]`), so
 		 * a `data-tone` on this span would never paint anything; the attribute
 		 * stays as the semantic record of the tone.
-		 * @param rule - one badge: a matched configuration rule, or the catalog
-		 * badge shaped the same way (`{ badge, color }`).
+		 * @param rule - one matched configuration rule.
 		 */
 		function pill(rule) {
 			return jsx("span", {
@@ -244,8 +239,7 @@ window.__ModuleLoader__.load({
 		//#region rules
 		/**
 		 * Keep the usable rules of one settings section. An unset or empty
-		 * `labels` yields no rules, which is what leaves the seat to the
-		 * selector's own rendering.
+		 * `labels` yields no rules, so the occupying label draws no pill at all.
 		 * @param {unknown} value - one settings section value.
 		 */
 		function readRules(value) {
@@ -264,76 +258,17 @@ window.__ModuleLoader__.load({
 				return true;
 			});
 		}
-
-		/** Whether a snapshot for this entry yields at least one usable rule. */
-		function servesRules(snapshot) {
-			return snapshot !== null && typeof snapshot === "object" && readRules(snapshot.value).length > 0;
-		}
-		//#endregion
-
-		//#region catalog badge
-		/**
-		 * Resolve one catalog badge's text for the active language.
-		 *
-		 * The catalog spells a badge as one literal or as translations keyed by
-		 * lowercase language id (`model.badge.text`). Resolution rides the locale
-		 * service this plugin already binds for its own copy, so the selector and
-		 * this label follow the same fallback chain; a literal stays verbatim and
-		 * a map without a usable entry resolves nothing, which draws no badge.
-		 * @param text - the catalog badge's `text` field.
-		 * @returns the visible text, or undefined when none is available.
-		 */
-		function resolveBadgeText(text) {
-			const locale = pageCtx === undefined ? undefined : pageCtx.locale;
-			if (locale !== undefined && typeof locale.resolveText === "function") {
-				try {
-					const resolved = locale.resolveText(text);
-					if (typeof resolved === "string" && resolved.length > 0) return resolved;
-				} catch (error) {
-					console.error("dsh-model-badge: could not resolve a catalog badge text", error);
-				}
-			}
-			if (typeof text === "string") return text.length > 0 ? text : undefined;
-			if (text !== null && typeof text === "object" && typeof text.en === "string" && text.en.length > 0) return text.en;
-			return undefined;
-		}
-
-		/**
-		 * The badge the model catalog declares for one model, shaped like a rule
-		 * so it renders through the same pill.
-		 *
-		 * A contribution to this `single` seat replaces the selector's own
-		 * rendering, catalog badge included: the selector draws `model.badge`
-		 * itself whenever nobody occupies the seat. Restating it here is what
-		 * keeps an occupying plugin from silently dropping a marker the product
-		 * does show — the DeepSeek listing's version tag, for instance.
-		 * @param model - the catalog entry carried by the seat's owner props.
-		 * @returns the badge to draw, or undefined when the catalog declares none.
-		 */
-		function catalogBadge(model) {
-			const badge = model !== null && typeof model === "object" ? model.badge : undefined;
-			if (badge === null || typeof badge !== "object") return undefined;
-			const text = resolveBadgeText(badge.text);
-			if (text === undefined) return undefined;
-			// The catalog parser keeps an absent or unrecognized tone at the least
-			// emphasis, `neutral`; mirror that rather than inventing an emphasis.
-			const known = typeof badge.tone === "string" && Object.prototype.hasOwnProperty.call(TONE_BY_ID, badge.tone);
-			return { badge: text, color: known ? badge.tone : "neutral" };
-		}
 		//#endregion
 
 		//#region component
 		/**
-		 * Render the catalog name with every badge this model carries: the catalog
-		 * badge where the selector places it — before the name in the trigger, after
-		 * it in menus and options — and every matching configured pill after the
-		 * name. A model with no badge renders the bare catalog name, exactly as the
-		 * selector would.
+		 * Render the catalog name followed by every matching configured pill.
 		 *
-		 * Configured pills are an addition the product has no equivalent for, so
-		 * they take one fixed side (after the name) instead of moving with the
-		 * catalog badge; the name therefore stays the leading text in every
-		 * placement, and only a catalog badge can precede it.
+		 * This plugin is the sole badge authority while it is enabled: the seat it
+		 * occupies carries the whole label, and the selector's own badge — the
+		 * `model.badge` its catalog declares — is deliberately not drawn. Without a
+		 * matching rule a model shows its bare catalog name, whatever the catalog
+		 * says; disabling the plugin is what restores the official badge.
 		 *
 		 * Non-interactive: the model selector owns clicks, focus and selection.
 		 *
@@ -341,24 +276,20 @@ window.__ModuleLoader__.load({
 		 * A bare `undefined` is still possible right after a declaration change,
 		 * and a throw here blanks the model selector itself: fall back to the
 		 * catalog name rather than to an error.
-		 *
-		 * The slot outlet re-renders its occupant on every locale change, which is
-		 * what re-resolves a translated badge text while the label stays up.
 		 */
-		function LocalModelLabel({ provider, model, placement }) {
+		function LocalModelLabel({ provider, model }) {
 			const snapshot = React.useSyncExternalStore(subscribeRules, readSnapshot, readSnapshot);
 			const name = model !== null && typeof model === "object" ? model.name : undefined;
 			if (provider === undefined || model === undefined) return name;
-			const catalog = catalogBadge(model);
 			const badges = matching(readRules(snapshot.value), provider, model);
-			if (catalog === undefined && badges.length === 0) return name;
-			const leads = catalog !== undefined && placement === "trigger";
-			const children = [];
-			if (leads) children.push(pill(catalog));
-			children.push(jsx("span", { className: "dsh-model-badge-name", children: name }));
-			if (catalog !== undefined && !leads) children.push(pill(catalog));
-			for (const rule of badges) children.push(pill(rule));
-			return jsxs("span", { className: "dsh-model-badge-label", children });
+			if (badges.length === 0) return name;
+			return jsxs("span", {
+				className: "dsh-model-badge-label",
+				children: [
+					jsx("span", { className: "dsh-model-badge-name", children: name }),
+					...badges.map((rule) => pill(rule))
+				]
+			});
 		}
 		//#endregion
 
@@ -512,13 +443,17 @@ window.__ModuleLoader__.load({
 		};
 
 		/**
-		 * Register the label only while the configured rules are non-empty, so an
-		 * unconfigured install behaves exactly like one without this plugin.
+		 * Mount the label seat and the configuration page.
+		 *
+		 * The seat is claimed unconditionally, not on demand: enabling the plugin
+		 * makes it the sole source of model badges, so with no rules configured it
+		 * must still occupy the seat to keep the selector's own catalog badge off
+		 * the label. An unusable configuration therefore yields bare catalog names
+		 * rather than the official badge.
 		 * @param ctx - Client plugin context.
 		 */
 		function apply(ctx) {
 			pageCtx = ctx;
-			const t = ctx.locale.bind(NS);
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "model-badge: dictionaries");
 
 			// The stylesheet is a resource like any other: installed while this
@@ -531,63 +466,39 @@ window.__ModuleLoader__.load({
 			}, "model-badge: styles");
 
 			// Touch the shared controller once so the settings mirror starts
-			// reading: the label seat below claims itself from the first snapshot.
-			// Its lifetime belongs to the provider, not to this plugin.
+			// reading: the label seat below reads from the first snapshot. Its
+			// lifetime belongs to the provider, not to this plugin.
 			ctx.configForms.get(ENTRY_ID);
 
 			/**
-			 * Claim the label seat while the rules are non-empty. The claim is a
-			 * registration in a `single` slot the selector declares lazily, so it
-			 * can be rejected; a rejection must not take the plugin's other work
-			 * down, and the next settings change retries it.
+			 * Claim the label seat. A registration in a `single` slot the selector
+			 * declares lazily can be rejected; a rejection must not take the
+			 * plugin's other work down, so it is logged and the host's own
+			 * rendering stays in place.
 			 */
-			let disposeSlot;
-			const claim = () => {
-				if (disposeSlot === undefined) {
-					try {
-						disposeSlot = ctx.slots.inject("conversation.input.model.label", () => ctx.slots.register({
-							name: "conversation.input.model.label",
-							// This slot is `single`, and the registry refuses a second
-							// occupant at the same priority. A lower number marks this
-							// claim as the extension, so a first-party occupant at the
-							// default priority keeps the seat instead of colliding here.
-							priority: -1,
-							// A slot's `inject` reaches only the entries that slot itself
-							// declares, so declare what this plugin's own label needs.
-							// The catalog is served by `remote.session`, which `inject`
-							// above keeps available.
-							inject: (sessionId) => ({
-								directory: ctx.remote?.session?.modelDirectoryFor?.(sessionId)
-							}),
-							locale: NS
-						}, LocalModelLabel));
-					} catch (error) {
-						console.error("dsh-model-badge: could not claim the model label seat", error);
-					}
-				}
-			};
-			const release = () => {
-				if (disposeSlot === undefined) return;
+			ctx.effect(() => ctx.slots.inject("conversation.input.model.label", () => {
 				try {
-					disposeSlot();
+					return ctx.slots.register({
+						name: "conversation.input.model.label",
+						// This slot is `single`, and the registry refuses a second
+						// occupant at the same priority. A lower number marks this
+						// claim as the extension, so a first-party occupant at the
+						// default priority keeps the seat instead of colliding here.
+						priority: -1,
+						// A slot's `inject` reaches only the entries that slot itself
+						// declares, so declare what this plugin's own label needs.
+						// The catalog is served by `remote.session`, which `inject`
+						// above keeps available.
+						inject: (sessionId) => ({
+							directory: ctx.remote?.session?.modelDirectoryFor?.(sessionId)
+						}),
+						locale: NS
+					}, LocalModelLabel);
 				} catch (error) {
-					console.error("dsh-model-badge: could not release the model label seat", error);
+					console.error("dsh-model-badge: could not claim the model label seat", error);
+					return () => {};
 				}
-				disposeSlot = undefined;
-			};
-			const sync = () => {
-				if (servesRules(readSnapshot())) claim();
-				else release();
-			};
-			ctx.effect(() => {
-				const live = ctx.configForms.get(ENTRY_ID);
-				const off = live.subscribe(sync);
-				sync();
-				return () => {
-					off();
-					release();
-				};
-			}, "model-badge: label occupant");
+			}), "model-badge: label occupant");
 
 			// The bundle's own configuration page, keyed by package name. The editor
 			// is a separate Client artifact (client.settings.js) loaded on demand, so the

@@ -9,22 +9,20 @@ English | [中文](README.zh.md)
 
 ## What it does
 
-The composer's model control shows a model's catalog name and the badge the model
-catalog declares for it. This plugin adds one or more small pills beside that name — the
-same shape and tones as the Harness' own tag component — for any model you list in its
-config.
+While it is enabled, this plugin is the only source of badges on model names in the
+composer. It claims the model-label seat unconditionally and draws one small pill — the
+same shape and tones as the Harness' own tag component — for every rule that matches a
+model, and nothing else.
 
 Three behavioural rules:
 
-- **Nothing changes until you configure it.** With no rules, the plugin occupies no slot
-  and the selector renders the catalog name and badge exactly as it does without the
-  plugin.
-- **The catalog badge is preserved, never invented.** Occupying the label seat replaces
-  what the selector draws itself, so the plugin draws the catalog badge too — before the
-  name in the trigger and after it in menus, exactly where the selector puts it. A model
-  whose catalog declares no badge gets none: the fixed `1017` marker that older Harness
-  releases shipped was removed from the product in `0.2.1-rc.2`, and this plugin does not
-  bring it back.
+- **Enabled means the plugin owns the badges.** It occupies the label seat even with no
+  rules configured, which is what keeps the selector's own rendering — the catalog name
+  plus the badge the model catalog declares — off the label. With no rules, no model shows
+  any badge; a model with no matching rule shows its bare catalog name.
+- **Only configured badges appear.** The catalog's `model.badge` is suppressed rather than
+  mirrored, so a model shows a pill only when a rule asks for one. Disabling the plugin is
+  what restores the official badge.
 - **A model may carry several badges.** Every matching rule renders one pill, in
   configuration order, after the catalog name. The official catalog carries one optional
   badge per model; several is this plugin's extension.
@@ -99,29 +97,26 @@ cordis.patch.yml labels
 Badge geometry and tones are copied from the Harness' own tag stylesheet
 (`border-radius:999px`, `padding:1px 8px`, `font-size:11px`, `line-height:17px`,
 `color-mix(... 10%, transparent)`), so a badge is visually indistinguishable from a
-first-party one. A contribution replaces the selector's own rendering, catalog badge
-included: the catalog badge keeps the selector's position (leading the trigger, trailing
-menus and options), the configured pills follow the name, and the name stays the leading
-text in every placement. No Harness Client package is imported — the plugin draws the pill
-itself and styles it only with `--dsw-alias-*` tokens. `dsh.client.inject` only orders
-plugin activation; it is not a runtime dependency.
+first-party one. A contribution replaces the selector's own rendering entirely: the label
+is the catalog name followed by the configured pills, and the selector's catalog badge is
+not drawn at all. No Harness Client package is imported — the plugin draws the pill itself
+and styles it only with `--dsw-alias-*` tokens. `dsh.client.inject` only orders plugin
+activation; it is not a runtime dependency.
 
 ## Known limitations
 
-- **This plugin takes over the model-label seat.** `conversation.input.model.label` is a
-  `single` slot, and the selector renders its own fallback only while nobody occupies it.
-  Whenever rules are configured, this plugin claims the seat at `priority: -1`. A
+- **This plugin takes over the model-label seat unconditionally.** `conversation.input.model.label`
+  is a `single` slot, and the selector renders its own fallback only while nobody occupies
+  it. The plugin claims the seat at `priority: -1` for as long as it is enabled — with or
+  without rules — because that occupancy is what suppresses the catalog badge. A
   first-party occupant at the default priority keeps the seat if one returns; a refusal is
   logged and the composer keeps that first-party label instead of losing it.
 
-- **The catalog badge is restated, not inherited.** Claiming the seat replaces the
-  selector's own rendering, badge included, so the plugin draws `model.badge` itself:
-  its text is resolved through the Harness locale service (a literal, or the translation
-  for the active language), its tone reuses the plugin's own tone table, and it keeps the
-  selector's own position ahead of the configured pills. A badge the catalog does not
-  declare is not drawn — the fixed `1017` marker that older releases shipped was removed
-  upstream, and this plugin does not reintroduce it. Add a rule to a model if you still
-  want that pill.
+- **Official badges are hidden while the plugin is enabled.** The catalog's `model.badge`
+  (the DeepSeek listing's version tag, for one) is deliberately not drawn, even for models
+  with no matching rule: the plugin is the badge authority, and silence must be
+  distinguishable from the host's own markers. To see the official badge again, disable the
+  plugin; to show an equivalent pill, add a rule for that model.
 
 - **Pills are text, not actions.** The seat is inline content; clicks, focus and
   selection stay with the model selector.
@@ -156,7 +151,7 @@ Verified against `@deepseek-ai/dsh-desktop-runtime` **0.2.2-rc.5**.
 | File | Role |
 |---|---|
 | `index.js` | Host half: declares `Config`, disables the generated generic form |
-| `client.js` | Browser half: claims the seat per rules, reads config, draws the catalog badge and the configured pills, registers the configuration page entry and the copy both halves show |
+| `client.js` | Browser half: claims the seat whenever enabled, reads config, draws the configured pills, registers the configuration page entry and the copy both halves show |
 | `client.settings.js` | Configuration page, a package-local client chunk loaded on demand through `require.async` |
 | `cordis.patch.yml` | Bundle patch that mounts the plugin |
 | `locale/*.json` | Display name and description |
