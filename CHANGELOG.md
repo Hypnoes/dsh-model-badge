@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 - 2026-12-11
+
+### Fixed
+
+- Both browser bundles now open with their `window.__ModuleLoader__.load({ id, factory })`
+  registration, the only form in which the client loader takes a bundle: `client.js` and the
+  `client.settings.js` chunk each put their module docs on the `factory` property so nothing
+  precedes the call. `npm test` fails if either bundle stops opening with that registration or the
+  registration stops carrying the id and factory.
+
 ## 1.2.0 - 2026-12-11
 
 ### Changed
