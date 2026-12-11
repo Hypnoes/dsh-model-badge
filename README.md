@@ -14,6 +14,10 @@ composer. It claims the model-label seat unconditionally and draws one small pil
 same shape and tones as the Harness' own tag component — for every rule that matches a
 model, and nothing else.
 
+That is a deliberate stance, not an oversight: the plugin does not follow the Harness
+default badge policy, it replaces it. A catalog marker and a badge you configured are
+different claims, and the composer must never present them as one.
+
 Three behavioural rules:
 
 - **Enabled means the plugin owns the badges.** It occupies the label seat even with no

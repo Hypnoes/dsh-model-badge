@@ -9,7 +9,9 @@
   draws the catalog name followed by the matching configured pills, so the selector's own
   rendering, the badge the model catalog declares, is never drawn. With no rules
   configured, no model shows any badge; a model without a matching rule shows its bare
-  catalog name. Disabling the plugin restores the official badge.
+  catalog name. Disabling the plugin restores the official badge. This is a deliberate
+  behavior decision rather than a limitation: from this release the plugin does not follow
+  the Harness default badge policy, it replaces it.
 - The removed official marker is not restated. Harness `0.2.1-rc.2` deleted
   `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`, and the built-in rules that
   produced a fixed `1017` pill on `deepseek-flash` are gone with it; add a rule for that
