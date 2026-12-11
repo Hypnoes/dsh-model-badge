@@ -57,6 +57,10 @@
     "type": "git",
     "url": "git+https://github.com/Hypnoes/dsh-model-badge.git"
   },
+  "homepage": "https://github.com/Hypnoes/dsh-model-badge#readme",
+  "bugs": {
+    "url": "https://github.com/Hypnoes/dsh-model-badge/issues"
+  },
   "publishConfig": {
     "access": "public"
   }
