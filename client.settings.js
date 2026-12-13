@@ -1,24 +1,14 @@
-/**
- * Browser half of dsh-model-badge — configuration page.
- *
- * The editor is its own Client artifact: `client.js` loads it on demand
- * (`require.async("./client.settings.js")`) when the Plugins page asks for this
- * bundle's view, so the composer label never pays for the catalog fetch, the
- * form state, or these styles.
- *
- * A package-local chunk is `client.<name>.js` and nothing else: the module
- * table rejects any other file name, and the Host serves a chunk only under
- * that pattern. It also registers as a chunk of its owning package
- * (`id` + `chunk`), because the loader files it under `<package>/client.<name>.js`
- * and the import resolves that same key.
- *
- * Nothing here imports a Harness Client package. React and the jsx runtime come
- * from the page's module table, the stylesheet is a constant installed by the
- * caller through `ctx.effect`, and every colour is a `--dsw-alias-*` token.
- */
 window.__ModuleLoader__.load({
 	id: "dsh-model-badge",
 	chunk: "client.settings.js",
+	/**
+	 * Configuration page of dsh-model-badge, registered as this package's
+	 * `client.settings.js` chunk and loaded with `require.async` when the
+	 * Plugins page asks for the bundle's view, so the composer label never pays
+	 * for its catalog fetch, form state, or styles. A package-local chunk must
+	 * be named `client.<name>.js`. The factory is documented here rather than
+	 * above the registration call, which must stay the file's first statement.
+	 */
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;

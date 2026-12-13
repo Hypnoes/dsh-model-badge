@@ -1,31 +1,22 @@
-/**
- * dsh-model-badge — browser half.
- *
- * Contributes to the `conversation.input.model.label` slot owned by
- * @deepseek-ai/dsh-client-ui-model-selection, so the composer trigger, the
- * current-model menu row, and every model option can show inline badges beside
- * the model name.
- *
- * Badge rules come from this plugin's own config (`labels`), read through the
- * Host settings seam: `configForms.get(entryId)` binds the entry's volatile
- * fields, mirroring `settings.describe` and refreshing on
- * `settings/document-updated`. Editing `labels` in cordis.patch.yml therefore
- * updates the badges live — no restart, no generated bundle.
- *
- * The slot is `single`, and a contribution replaces everything the selector
- * would draw by itself — the catalog name and the `model.badge` its catalog
- * declares. This plugin claims the seat for as long as it is enabled, so it is
- * the only source of model badges: it renders the configured pills and nothing
- * else, and a model without a matching rule shows its bare catalog name even
- * when the catalog declares a badge. Disabling the plugin is what restores the
- * official badge.
- *
- * Rendering follows the harness plugin practices: no Harness Client package is
- * required as a module (they change without notice and a throw blanks the slot
- * entry), and the pill is drawn here with theme tokens only.
- */
 window.__ModuleLoader__.load({
 	id: "dsh-model-badge",
+	/**
+	 * Browser half of dsh-model-badge.
+	 *
+	 * Fills the `single` slot
+	 * `conversation.input.model.label` owned by
+	 * `@deepseek-ai/dsh-client-ui-model-selection`, for the composer trigger, the
+	 * current-model menu row, and every model option. A contribution replaces
+	 * everything the selector draws itself, so while this plugin is enabled it
+	 * is the only source of model badges and disabling it restores the official
+	 * catalog badge.
+	 *
+	 * Rules come from this plugin's `labels` config through
+	 * `configForms.get(entryId)`, so edits apply live. The pill is drawn with
+	 * theme tokens and imports no Harness Client package, because a throw in a
+	 * required one blanks the slot. The factory is documented here rather than
+	 * above the registration call, which must stay the file's first statement.
+	 */
 	factory: (require) => {
 		var module = { exports: {} };
 		var exports = module.exports;

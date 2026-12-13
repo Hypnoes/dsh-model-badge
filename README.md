@@ -148,6 +148,11 @@ activation; it is not a runtime dependency.
   unloads, and the page installs its own sheet while it is mounted. Nothing is written to
   the document while a module is merely loaded.
 
+- **Every browser bundle starts with its registration call.** Harness takes client code only as
+  `window.__ModuleLoader__.load({ id, factory })` registrations, so both bundles open with that
+  call and keep their module docs inside the registration. `npm test` fails if either bundle's
+  opening registration changes.
+
 Verified against `@deepseek-ai/dsh-desktop-runtime` **0.2.2-rc.5**.
 
 ## Layout
@@ -157,6 +162,7 @@ Verified against `@deepseek-ai/dsh-desktop-runtime` **0.2.2-rc.5**.
 | `index.js` | Host half: declares `Config`, disables the generated generic form |
 | `client.js` | Browser half: claims the seat whenever enabled, reads config, draws the configured pills, registers the configuration page entry and the copy both halves show |
 | `client.settings.js` | Configuration page, a package-local client chunk loaded on demand through `require.async` |
+| `test/bundle-shape.test.js` | Checks each bundle's opening registration, its id and factory, and that both bundles deliver their registrations when composed into one batch (`npm test`) |
 | `cordis.patch.yml` | Bundle patch that mounts the plugin |
 | `locale/*.json` | Display name and description |
 | `icon.svg` | Plugin icon |
