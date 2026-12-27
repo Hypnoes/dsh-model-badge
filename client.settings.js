@@ -74,8 +74,9 @@ window.__ModuleLoader__.load({
 
 		/**
 		 * Read the Host-generation model catalog once and keep it: providers with
-		 * their models. A failed load yields an empty list, which switches the
-		 * pickers to free text.
+		 * their models. The catalog comes from the `models` Remote namespace
+		 * (`remote.models.catalog()`). A failed load logs a warning and yields an
+		 * empty list, which switches the pickers to free text.
 		 */
 		function useCatalog(remote) {
 			const [state, setState] = React.useState({ status: "loading", groups: [] });
@@ -83,9 +84,10 @@ window.__ModuleLoader__.load({
 				let live = true;
 				const load = async () => {
 					try {
-						const response = await remote.session.modelCatalog();
+						const response = await remote.models.catalog();
 						if (!live) return;
 						if (!response?.ok) {
+							console.warn("dsh-model-badge: model catalog request failed", response?.error);
 							setState({ status: "failed", groups: [] });
 							return;
 						}
@@ -97,8 +99,10 @@ window.__ModuleLoader__.load({
 								models: group.models.map((model) => ({ id: model.id, name: model.name ?? model.id }))
 							}));
 						setState({ status: "ready", groups });
-					} catch {
-						if (live) setState({ status: "failed", groups: [] });
+					} catch (error) {
+						if (!live) return;
+						console.warn("dsh-model-badge: model catalog load failed", error);
+						setState({ status: "failed", groups: [] });
 					}
 				};
 				void load();
