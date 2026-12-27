@@ -44,7 +44,7 @@ dsh plugin --profile <名字> add dsh-model-badge
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `provider` | 是 | provider id，即 profile 里 `providers` 的键 |
-| `model` | 否 | 精确 model id；省略表示该 provider 下全部模型 |
+| `model` | 否 | 精确 model id；省略表示不按 `model` 过滤；若同时指定 `name`，仍按目录显示名筛选 |
 | `name` | 否 | 精确目录显示名，用来区分同名模型 |
 | `badge` | 是 | 胶囊文字。`'1017'` 要带引号，否则 YAML 会解析成数字 |
 | `color` | 否 | 见下，默认 `info` |
