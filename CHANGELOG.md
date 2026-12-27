@@ -1,13 +1,33 @@
 # Changelog
 
+## 1.2.2 - 2026-12-27
+
+### Fixed
+
+- The configuration page's provider and model pickers read the model catalog again on
+  current Harness releases. The page called `remote.session.modelCatalog()`, which Harness
+  removed in `0.2.3-alpha.3` in favour of `remote.models.catalog()`; the failed fetch was
+  swallowed and both pickers silently degraded to free-text inputs. The call now logs a
+  warning when it fails.
+- The client plugin declares `remote:models` instead of the old dotted `remote.session`
+  key, as required since Harness `0.4.0-alpha.1`; that release keeps the dotted form only
+  as a temporary silent compatibility layer.
+- The model label registration no longer supplies a dead `directory` injection that read
+  the removed `remote.session.modelDirectoryFor`; it now declares only its `name`,
+  `priority`, and `locale` options.
+
+### Changed
+
+- Targets Harness `0.4.0-rc.1`.
+
 ## 1.2.1 - 2026-12-11
 
 ### Fixed
 
 - Both browser bundles now open with their `window.__ModuleLoader__.load({ id, factory })`
   registration, the only form in which the client loader takes a bundle: `client.js` and the
-  `client.settings.js` chunk each put their module docs on the `factory` property so nothing
-  precedes the call. `npm test` fails if either bundle stops opening with that registration or the
+  `client.settings.js` chunk each put their module docs on the `factory` property so the
+  registration call is each bundle's first statement. `npm test` fails if either bundle stops opening with that registration or the
   registration stops carrying the id and factory.
 
 ## 1.2.0 - 2026-12-11
@@ -15,17 +35,14 @@
 ### Changed
 
 - The plugin is the only source of model badges while it is enabled. It claims the
-  `conversation.input.model.label` seat unconditionally — with or without rules — and
+  `conversation.input.model.label` slot unconditionally — with or without rules — and
   draws the catalog name followed by the matching configured pills, so the selector's own
   rendering, the badge the model catalog declares, is never drawn. With no rules
   configured, no model shows any badge; a model without a matching rule shows its bare
-  catalog name. Disabling the plugin restores the official badge. This is a deliberate
-  behavior decision rather than a limitation: from this release the plugin does not follow
-  the Harness default badge policy, it replaces it.
-- The removed official marker is not restated. Harness `0.2.1-rc.2` deleted
-  `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`, and the built-in rules that
-  produced a fixed `1017` pill on `deepseek-flash` are gone with it; add a rule for that
-  model to restore the pill deliberately.
+  catalog name. Disabling the plugin restores the official badge.
+- The removed official marker is not restored. Harness `0.2.1-rc.2` deleted
+  `@deepseek-ai/dsh-client-ui-deepseek-model-label-1017`, which rendered the fixed `1017`
+  pill on `deepseek-flash`; add a rule for that model to restore the pill deliberately.
 - Pills stay locally drawn rather than rendering the host `Tag` component. The multi-badge
   list is already a deliberate extension of the official one-badge model, so the plugin
   keeps its cosmetic details decoupled from the Harness module table and version; geometry
@@ -43,9 +60,9 @@
 
 - The configuration page saves again after the plugin is reloaded. The page called
   `dispose()` on the settings controller it borrowed from the shared `configForms`
-  service, but that service owns one controller per Host entry and keeps handing out the
-  same instance: a released one refuses every write, so the page showed values while each
-  save came back rejected. No consumer disposes a provider-owned controller now, and the
+  service, but that service owns one controller per Host entry and returns the same
+  instance: a released one refuses every write, so the page showed values while each
+  save was rejected. No consumer disposes a provider-owned controller now, and the
   page and the label resolve it through the service on every use instead of caching it.
 - The generated schema form no longer appears beside the custom page. The
   `settings.configure({ auto: false })` policy was registered under the fiber of the
@@ -53,10 +70,10 @@
   by the entry's own fiber, so the policy was never found.
 - A refused save reports a real conflict only when the revision moved; a refusal with an
   unchanged revision now says the deployment did not accept the change, and logs the
-  facts instead of blaming a concurrent edit.
+  facts instead of attributing the failure to a concurrent edit.
 - A concurrent change no longer discards the draft being edited, and the write carries
-  the revision read when editing began rather than the one current at save time — the
-  stale-revision check is a guard again instead of a last-writer-wins write.
+  the revision read when editing began so that a stale revision is refused instead of
+  overwritten.
 - Saving no longer drops a rule's `name` filter, which the page does not edit but the
   config format supports.
 - The configuration page loads again on Harness builds that name every package-local
@@ -90,17 +107,19 @@ Initial release.
 - The configuration page and its summary view read the settings snapshot through the
   controller's `subscribe`/`getSnapshot` pair, so an open form follows live configuration
   changes instead of rendering from a stale object.
-- The label seat declares the `inject` and `locale` the model selector relies on, falls
-  back to the plain model name when the host passes no `provider`/`model`, and reclaims
-  the seat on the next settings change if the initial registration was refused.
+- The label slot declared the `inject` and `locale` the model selector relied on, fell
+  back to the plain model name when the host passed no `provider`/`model`, and reclaimed
+  the slot on the next settings change if the initial registration was refused; release
+  1.2.2 removed the `inject` option.
 - Style teardown matches this plugin's own `data-plugin-css` id, so unloading never
   removes another sheet that shares the package's `data-plugin`.
 - Badge rules match on provider id, optionally narrowed by model id and catalog name.
 - Several badges per model; per-rule tone (`info`, `success`, `warning`, `danger`,
   `neutral`), theme token, or CSS colour.
-- Zero configuration is inert: with no rules the plugin claims no slot and the shipped
-  `1017` label keeps rendering; built-in `1017` rules apply only to models no configured
-  rule matches.
+- Zero configuration was inert: with no rules the plugin claimed no slot and the shipped
+  `1017` label kept rendering; built-in `1017` rules applied only to models no configured
+  rule matches. Release 1.2.0 superseded this: the plugin now claims the label slot
+  unconditionally and replaces the catalog badge.
 - Live config reload through the Host settings seam (`volatile` + `configForms`).
 - Badge geometry, tones, and label markup copied from the Harness tag stylesheet and the
   shipped `1017` occupant; no Harness Client package is imported.

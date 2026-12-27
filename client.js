@@ -359,9 +359,9 @@ window.__ModuleLoader__.load({
 		 * and the same tone table and pill builder the label uses, so the preview
 		 * cannot drift.
 		 *
-		 * React 18 has no `use` hook, and the composer half has to keep working on
-		 * whatever React the page's module table provides, so the mount effect
-		 * stores the loaded module and re-renders once instead.
+		 * The page module loads asynchronously, so the mount effect stores the
+		 * loaded module and re-renders once rather than suspending the composer
+		 * half.
 		 * @param props - the entry's own `{ view }` from the Plugins page; `ctx` is
 		 * the client plugin context this factory closed over.
 		 */
@@ -397,14 +397,15 @@ window.__ModuleLoader__.load({
 
 		//#region plugin
 		/**
-		 * Required services. `remote.session` is listed explicitly, not implied by
-		 * `remote`: the picker reads the model catalog through that namespace, and
-		 * without the declaration `ctx.remote.session` is absent, which silently
-		 * degraded the pickers to free-text inputs. The catalog is fetched once by the
-		 * editor in client.settings.js; the label seat reads none of it, because
-		 * `provider` and `model` reach it through the selector's props.
+		 * Required services. The associated service keys use Cordis's colon form
+		 * (`remote:models`); property access on `ctx.remote` stays dotted. The
+		 * picker reads the model catalog through that namespace, and without the
+		 * declaration `ctx.remote.models` is absent, which silently degraded the
+		 * pickers to free-text inputs. The catalog is fetched once by the editor in
+		 * client.settings.js; the label seat reads none of it, because `provider`
+		 * and `model` reach it through the selector's props.
 		 */
-		const inject = ["slots", "configForms", "remote", "remote.session", "locale"];
+		const inject = ["slots", "configForms", "remote", "remote:models", "locale"];
 
 		/** Returned before the settings service answers, and while it is absent. */
 		const LOADING = Object.freeze({ status: "loading", value: undefined });
@@ -471,18 +472,10 @@ window.__ModuleLoader__.load({
 				try {
 					return ctx.slots.register({
 						name: "conversation.input.model.label",
-						// This slot is `single`, and the registry refuses a second
-						// occupant at the same priority. A lower number marks this
-						// claim as the extension, so a first-party occupant at the
-						// default priority keeps the seat instead of colliding here.
+						// This slot is `single`: a lower priority number shadows an
+						// occupant at the default priority, and -1 also avoids a
+						// same-priority collision with such an occupant.
 						priority: -1,
-						// A slot's `inject` reaches only the entries that slot itself
-						// declares, so declare what this plugin's own label needs.
-						// The catalog is served by `remote.session`, which `inject`
-						// above keeps available.
-						inject: (sessionId) => ({
-							directory: ctx.remote?.session?.modelDirectoryFor?.(sessionId)
-						}),
 						locale: NS
 					}, LocalModelLabel);
 				} catch (error) {
