@@ -9,20 +9,46 @@
  * A non-volatile field would never reach that projection.
  */
 import z from "@deepseek-ai/schemastery";
+import { normalizeLabels } from "./labels.js";
 
 export const name = "model-badge";
 
 /**
- * One badge rule.
+ * One pill inside a model group.
+ *
+ *   badge  pill text (required)
+ *   color  `info` (default), `success`, `warning`, `danger`, `neutral` — or a
+ *          `--dsw-*` theme token name, or a CSS color
+ */
+const Pill = z.object({
+	badge: z.string().min(1).required(),
+	color: z.string()
+});
+
+/**
+ * One model group: a provider, an optional model / catalog-name filter, and
+ * every pill that model should render, in order.
  *
  *   provider  provider id as shown in the model directory (required)
  *   model     exact model id (optional; omit to match every model)
  *   name      exact catalog display name (optional)
- *   badge     pill text (required)
- *   color     pill tone — `info` (default), `success`, `warning`, `danger`,
- *             `neutral` — or a `--dsw-*` theme token name, or a CSS color
+ *   pills     the pills drawn for every matching model (required, at least one)
  */
-const LabelRule = z.object({
+const ModelGroup = z.object({
+	provider: z.string().min(1).required(),
+	model: z.string(),
+	name: z.string(),
+	pills: z.array(Pill).required()
+});
+
+/**
+ * The flat rule shape used before 1.3.0. It is accepted only so an existing
+ * configuration keeps loading without an edit: the schema transform below
+ * rewrites both shapes into model groups, so the browser halves only ever see
+ * the grouped form. A group has no `badge`, a legacy rule has no `pills`, which
+ * is what lets the union tell them apart.
+ */
+const LegacyRule = z.object({
 	provider: z.string().min(1).required(),
 	model: z.string(),
 	name: z.string(),
@@ -32,16 +58,19 @@ const LabelRule = z.object({
 
 export const Config = z.object({
 	/**
-	 * Rules for models this plugin should mark. Every matching rule renders one
-	 * badge, in this order. Volatile so the settings seam serves them to the
-	 * browser and an edit applies without a restart.
+	 * Model groups this plugin should mark. Each matching group renders all of
+	 * its pills, in order, so one model carries several pills without restating
+	 * its provider and model. Volatile so the settings seam serves the groups to
+	 * the browser and an edit applies without a restart.
 	 *
+	 * The transform is also the migration: legacy flat rules are folded into
+	 * groups here (see labels.js), which keeps every reader on one shape.
 	 * Empty (the default) means "no badges": the browser half still occupies the
 	 * label seat — that is what keeps the catalog's own badge off the label —
-	 * and draws the bare catalog name for every model. Only rules belong here;
+	 * and draws the bare catalog name for every model. Only groups belong here;
 	 * the catalog badge is never restated, because the plugin suppresses it.
 	 */
-	labels: z.array(LabelRule).default([]).volatile()
+	labels: z.transform(z.array(z.union([ModelGroup, LegacyRule])), normalizeLabels).default([]).volatile()
 });
 
 /**

@@ -24,19 +24,25 @@ window.__ModuleLoader__.load({
 		const pageCss = [
 			".dsh-mb-page{display:flex;flex-direction:column;gap:18px;padding:4px 0}",
 			".dsh-mb-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}",
-			".dsh-mb-rules{display:flex;flex-direction:column;gap:10px}",
-			".dsh-mb-rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,0.7fr) minmax(0,0.7fr);gap:10px;padding:12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}",
+			".dsh-mb-groups{display:flex;flex-direction:column;gap:12px}",
+			".dsh-mb-group{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}",
+			".dsh-mb-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:end}",
 			".dsh-mb-field{display:flex;flex-direction:column;gap:5px;min-width:0}",
 			".dsh-mb-label{font-size:12px;color:var(--dsw-alias-label-secondary)}",
 			".dsh-mb-input,.dsh-mb-select{box-sizing:border-box;width:100%;height:30px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:13px;font-family:inherit;outline:none}",
 			".dsh-mb-input:focus,.dsh-mb-select:focus{border-color:var(--dsw-alias-state-business-primary)}",
 			".dsh-mb-select{appearance:none;cursor:pointer}",
 			".dsh-mb-invalid{border-color:var(--dsw-alias-state-error-primary)}",
-			".dsh-mb-row-foot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}",
-			".dsh-mb-preview{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--dsw-alias-label-secondary);min-height:20px}",
-			".dsh-mb-remove{height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:12px;font-family:inherit;cursor:pointer}",
+			".dsh-mb-pill-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.6fr) 86px;gap:10px;padding-top:2px}",
+			".dsh-mb-pills{display:flex;flex-direction:column;gap:8px}",
+			".dsh-mb-pill-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.6fr) 86px;gap:10px;align-items:start}",
+			".dsh-mb-pill-tone{display:flex;flex-direction:column;gap:5px;min-width:0}",
+			".dsh-mb-pill-problem{font-size:12px;color:var(--dsw-alias-state-error-primary)}",
+			".dsh-mb-foot{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l2)}",
+			".dsh-mb-preview{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:var(--dsw-alias-label-secondary);min-height:20px;min-width:0}",
+			".dsh-mb-remove{height:30px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}",
 			".dsh-mb-remove:hover{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}",
-			".dsh-mb-add{height:30px;padding:0 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;font-family:inherit;cursor:pointer}",
+			".dsh-mb-add{height:30px;padding:0 12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;font-family:inherit;cursor:pointer;align-self:flex-start}",
 			".dsh-mb-add:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l4)}",
 			".dsh-mb-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end}",
 			".dsh-mb-status{flex:1;font-size:12px;color:var(--dsw-alias-label-tertiary)}",
@@ -68,8 +74,8 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Default preview rendering, for a caller that hands down no pill builder. */
-		function defaultPreview(rule) {
-			return jsx("span", { className: "dsh-model-badge-pill", "data-tone": defaultToneOf(rule.color), children: rule.badge });
+		function defaultPreview(item) {
+			return jsx("span", { className: "dsh-model-badge-pill", "data-tone": defaultToneOf(item.color), children: item.badge });
 		}
 
 		/**
@@ -111,37 +117,53 @@ window.__ModuleLoader__.load({
 			return state;
 		}
 
-		/** A blank rule the editor starts a new row from. */
-		function blankRule(provider) {
-			return { provider: provider ?? "", model: undefined, badge: "", color: undefined };
+		/** A fresh empty pill. */
+		function blankPill() {
+			return { badge: "", color: undefined };
+		}
+
+		/** A blank model group the editor starts a new card from. */
+		function blankGroup(provider) {
+			return { provider: provider ?? "", model: undefined, pills: [blankPill()] };
 		}
 
 		/**
-		 * Rules as the editor holds them, with unset optional fields dropped.
+		 * Model groups as the editor holds them, with unset optional fields
+		 * dropped. The Host schema already folds legacy flat rules into groups,
+		 * so the snapshot only needs shape guards, not a second migration.
 		 *
-		 * A rule's optional `name` is passed through untouched: it is normally
+		 * A group's optional `name` is passed through untouched: it is normally
 		 * derived from `model` by the Host schema, and overwriting it with
 		 * `undefined` here would turn a redundant field into a write.
 		 */
-		function toRules(value) {
+		function toGroups(value) {
 			const raw = value !== null && typeof value === "object" && Array.isArray(value.labels) ? value.labels : [];
 			return raw
-				.filter((rule) => rule !== null && typeof rule === "object")
-				.map((rule) => ({
-					provider: typeof rule.provider === "string" ? rule.provider : "",
-					model: typeof rule.model === "string" && rule.model.length > 0 ? rule.model : undefined,
-					name: typeof rule.name === "string" && rule.name.length > 0 ? rule.name : undefined,
-					badge: typeof rule.badge === "string" ? rule.badge : "",
-					color: typeof rule.color === "string" && rule.color.length > 0 ? rule.color : undefined
+				.filter((group) => group !== null && typeof group === "object")
+				.map((group) => ({
+					provider: typeof group.provider === "string" ? group.provider : "",
+					model: typeof group.model === "string" && group.model.length > 0 ? group.model : undefined,
+					name: typeof group.name === "string" && group.name.length > 0 ? group.name : undefined,
+					pills: (Array.isArray(group.pills) ? group.pills : [])
+						.filter((item) => item !== null && typeof item === "object")
+						.map((item) => ({
+							badge: typeof item.badge === "string" ? item.badge : "",
+							color: typeof item.color === "string" && item.color.length > 0 ? item.color : undefined
+						}))
 				}));
 		}
 
-		/** Compare rules ignoring key order, to decide whether Save is enabled. */
-		function sameRules(a, b) {
-			return JSON.stringify(a.map(stableRule)) === JSON.stringify(b.map(stableRule));
+		/** Compare groups ignoring key order, to decide whether Save is enabled. */
+		function sameGroups(a, b) {
+			return JSON.stringify(a.map(stableGroup)) === JSON.stringify(b.map(stableGroup));
 		}
-		function stableRule(rule) {
-			return [rule.provider ?? "", rule.model ?? "", rule.name ?? "", rule.badge ?? "", rule.color ?? ""];
+		function stableGroup(group) {
+			return [
+				group.provider ?? "",
+				group.model ?? "",
+				group.name ?? "",
+				group.pills.map((item) => [item.badge ?? "", item.color ?? ""])
+			];
 		}
 
 		/**
@@ -155,15 +177,20 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Field-level problems that block a save, keyed by row index. `t` is the
+		 * Field-level problems that block a save, keyed by group index. `t` is the
 		 * page's locale reader, so validation copy follows the active language.
 		 */
-		function validate(rules, t) {
+		function validate(groups, t) {
 			const problems = {};
-			rules.forEach((rule, index) => {
+			groups.forEach((group, index) => {
 				const row = {};
-				if (rule.provider.trim().length === 0) row.provider = t("required");
-				if (rule.badge.trim().length === 0) row.badge = t("required");
+				if (group.provider.trim().length === 0) row.provider = t("required");
+				if (group.pills.length === 0) row.pills = t("pillsRequired");
+				const pills = {};
+				group.pills.forEach((item, pillIndex) => {
+					if (item.badge.trim().length === 0) pills[pillIndex] = t("required");
+				});
+				if (Object.keys(pills).length > 0) row.pillProblems = pills;
 				if (Object.keys(row).length > 0) problems[index] = row;
 			});
 			return problems;
@@ -177,139 +204,197 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * One badge rule row: provider, model, text, tone, preview, remove.
-		 * The preview is the composer's own pill builder, handed down by the
-		 * wiring, so the row shows exactly what the selector will draw.
+		 * One model group card: provider and model picked once, then every pill
+		 * that model should carry, then the group's live preview. The preview is
+		 * the composer's own pill builder, handed down by the wiring, so the card
+		 * shows exactly what the selector will draw.
 		 */
-		function RuleRow({ rule, index, groups, problems, tones, toneOf, preview, onChange, onRemove, t }) {
-			const catalogReady = groups.length > 0;
-			const group = groups.find((candidate) => candidate.id === rule.provider);
-			const modelKnown = group !== undefined && group.models.some((model) => model.id === rule.model);
-			const tone = toneOf(rule.color);
+		function GroupCard({ group, index, catalogGroups, problems, tones, toneOf, preview, onChange, onRemove, t }) {
+			const catalogReady = catalogGroups.length > 0;
+			const known = catalogGroups.find((candidate) => candidate.id === group.provider);
+			const modelKnown = known !== undefined && group.model !== undefined
+				&& known.models.some((model) => model.id === group.model);
 			const rowProblems = problems[index] ?? {};
+			const pillProblems = rowProblems.pillProblems ?? {};
 
-			const setField = (field, value) => onChange(index, { ...rule, [field]: value });
+			const updateGroup = (patch) => onChange(index, { ...group, ...patch });
+			const updatePill = (pillIndex, next) => onChange(index, {
+				...group,
+				pills: group.pills.map((item, at) => (at === pillIndex ? next : item))
+			});
 
 			const providerControl = catalogReady
 				? jsxs("select", {
 					className: "dsh-mb-select" + (rowProblems.provider === undefined ? "" : " dsh-mb-invalid"),
-					value: rule.provider,
+					value: group.provider,
 					"aria-label": "provider",
 					onChange: (event) => {
 						const next = event.target.value;
 						// Clear a model that does not belong to the new provider.
-						const nextGroup = groups.find((candidate) => candidate.id === next);
-						const keepModel = nextGroup !== undefined && nextGroup.models.some((model) => model.id === rule.model);
-						onChange(index, { ...rule, provider: next, model: keepModel ? rule.model : undefined });
+						const nextGroup = catalogGroups.find((candidate) => candidate.id === next);
+						const keepModel = nextGroup !== undefined && group.model !== undefined
+							&& nextGroup.models.some((model) => model.id === group.model);
+						// A hidden `name` filter described the old target; a new target drops it.
+						updateGroup({ provider: next, model: keepModel ? group.model : undefined, name: undefined });
 					},
 					children: [
 						jsx("option", { value: "", children: t("chooseProvider") }),
-						...groups.map((candidate) => jsx("option", { value: candidate.id, children: candidate.name }))
+						...catalogGroups.map((candidate) => jsx("option", { value: candidate.id, children: candidate.name })),
+						...(group.provider.length > 0 && known === undefined
+							? [jsx("option", { value: group.provider, children: group.provider + " (" + t("notInCatalog") + ")" })]
+							: [])
 					]
 				})
 				: jsx("input", {
 					className: "dsh-mb-input" + (rowProblems.provider === undefined ? "" : " dsh-mb-invalid"),
-					value: rule.provider,
+					value: group.provider,
 					"aria-label": "provider",
 					placeholder: t("providerPlaceholder"),
-					onChange: (event) => setField("provider", event.target.value)
+					onChange: (event) => updateGroup({ provider: event.target.value, name: undefined })
 				});
 
-			const modelControl = group !== undefined
+			const modelControl = known !== undefined
 				? jsxs("select", {
 					className: "dsh-mb-select",
-					value: modelKnown ? rule.model : "",
+					value: group.model ?? "",
 					"aria-label": "model",
 					onChange: (event) => {
 						const next = event.target.value;
-						setField("model", next.length === 0 ? undefined : next);
+						updateGroup({ model: next.length === 0 ? undefined : next, name: undefined });
 					},
 					children: [
 						jsx("option", { value: "", children: t("allModels") }),
-						...group.models.map((model) => jsx("option", { value: model.id, children: model.name }))
+						...known.models.map((model) => jsx("option", { value: model.id, children: model.name })),
+						...(group.model !== undefined && !modelKnown
+							? [jsx("option", { value: group.model, children: group.model + " (" + t("notInCatalog") + ")" })]
+							: [])
 					]
 				})
 				: jsx("input", {
 					className: "dsh-mb-input",
-					value: rule.model ?? "",
+					value: group.model ?? "",
 					"aria-label": "model",
 					placeholder: t("modelPlaceholder"),
 					onChange: (event) => {
 						const next = event.target.value.trim();
-						setField("model", next.length === 0 ? undefined : next);
+						updateGroup({ model: next.length === 0 ? undefined : next, name: undefined });
 					}
 				});
 
-			const badgeControl = jsx("input", {
-				className: "dsh-mb-input" + (rowProblems.badge === undefined ? "" : " dsh-mb-invalid"),
-				value: rule.badge,
-				"aria-label": "badge",
-				placeholder: t("badgePlaceholder"),
-				onChange: (event) => setField("badge", event.target.value)
+			const pillRows = group.pills.map((item, pillIndex) => {
+				const tone = toneOf(item.color);
+				const setPill = (field, value) => updatePill(pillIndex, { ...item, [field]: value });
+				const badgeControl = jsx("input", {
+					className: "dsh-mb-input" + (pillProblems[pillIndex] === undefined ? "" : " dsh-mb-invalid"),
+					value: item.badge,
+					"aria-label": "badge",
+					placeholder: t("badgePlaceholder"),
+					onChange: (event) => setPill("badge", event.target.value)
+				});
+				const toneControl = jsxs("select", {
+					className: "dsh-mb-select",
+					value: tone,
+					"aria-label": "color",
+					onChange: (event) => {
+						const next = event.target.value;
+						if (next === "custom") setPill("color", item.color !== undefined && toneOf(item.color) === "custom" ? item.color : undefined);
+						else setPill("color", next === "info" ? undefined : next);
+					},
+					children: [
+						...tones.map((option) => jsx("option", { value: option.id, children: option.label })),
+						jsx("option", { value: "custom", children: t("customTone") })
+					]
+				});
+				const customControl = tone === "custom"
+					? jsx("input", {
+						className: "dsh-mb-input",
+						value: item.color ?? "",
+						"aria-label": "custom color",
+						placeholder: t("customColorPlaceholder"),
+						onChange: (event) => setPill("color", event.target.value.length === 0 ? undefined : event.target.value)
+					})
+					: null;
+
+				return jsxs("div", {
+					className: "dsh-mb-pill-row",
+					children: [
+						badgeControl,
+						customControl === null
+							? toneControl
+							: jsxs("div", { className: "dsh-mb-pill-tone", children: [toneControl, customControl] }),
+						jsx("button", {
+							type: "button",
+							className: "dsh-mb-remove",
+							onClick: () => onChange(index, { ...group, pills: group.pills.filter((_, at) => at !== pillIndex) }),
+							children: t("removePill")
+						})
+					]
+				}, pillIndex);
 			});
 
-			const toneControl = jsxs("select", {
-				className: "dsh-mb-select",
-				value: tone,
-				"aria-label": "color",
-				onChange: (event) => {
-					const next = event.target.value;
-					if (next === "custom") setField("color", rule.color !== undefined && toneOf(rule.color) === "custom" ? rule.color : undefined);
-					else setField("color", next === "info" ? undefined : next);
-				},
-				children: [
-					...tones.map((option) => jsx("option", { value: option.id, children: option.label })),
-					jsx("option", { value: "custom", children: t("customTone") })
-				]
-			});
-
-			const customControl = tone === "custom"
-				? jsx("input", {
-					className: "dsh-mb-input",
-					value: rule.color ?? "",
-					"aria-label": "custom color",
-					placeholder: t("customColorPlaceholder"),
-					onChange: (event) => setField("color", event.target.value.length === 0 ? undefined : event.target.value)
-				})
-				: null;
-
-			const chosenName = modelKnown ? group.models.find((model) => model.id === rule.model).name : rule.model;
+			const chosenName = modelKnown ? known.models.find((model) => model.id === group.model).name : group.model;
+			const previewChildren = group.provider.trim().length === 0
+				? [jsx("span", { children: t("previewHint") })]
+				: [
+					jsx("span", { children: group.model === undefined ? t("allModels") : chosenName }),
+					...group.pills
+						.filter((item) => item.badge.length > 0)
+						.map((item) => preview({
+							provider: group.provider,
+							model: group.model ?? "",
+							name: group.name,
+							badge: item.badge,
+							color: item.color
+						}))
+				];
 
 			return jsxs("div", {
-				className: "dsh-mb-rule",
+				className: "dsh-mb-group",
 				children: [
-					jsx(Field, { label: t("providerLabel"), children: providerControl }),
-					jsx(Field, { label: t("modelLabel"), children: modelControl }),
-					jsx(Field, { label: t("badgeLabel"), children: badgeControl }),
-					jsx(Field, { label: t("toneLabel"), children: customControl === null ? toneControl : jsxs("div", { className: "dsh-mb-field", children: [toneControl, customControl] }) }),
 					jsxs("div", {
-						className: "dsh-mb-row-foot",
+						className: "dsh-mb-head",
 						children: [
-							jsxs("span", {
-								className: "dsh-mb-preview",
-								children: [
-									rule.provider.trim().length === 0
-										? jsx("span", { children: t("previewHint") })
-										: jsx("span", { children: rule.model === undefined ? t("allModels") : chosenName }),
-									rule.provider.trim().length === 0 || rule.badge.length === 0
-										? null
-										: preview({ provider: rule.provider, model: rule.model ?? "", name: rule.name, badge: rule.badge, color: rule.color })
-								]
-							}),
+							jsx(Field, { label: t("providerLabel"), children: providerControl }),
+							jsx(Field, { label: t("modelLabel"), children: modelControl }),
 							jsx("button", {
 								type: "button",
 								className: "dsh-mb-remove",
 								onClick: () => onRemove(index),
-								children: t("remove")
+								children: t("removeModel")
 							})
 						]
+					}),
+					jsxs("div", {
+						className: "dsh-mb-pill-head",
+						children: [
+							jsx("span", { className: "dsh-mb-label", children: t("badgeLabel") }),
+							jsx("span", { className: "dsh-mb-label", children: t("toneLabel") }),
+							jsx("span", {})
+						]
+					}),
+					group.pills.length === 0
+						? null
+						: jsx("div", { className: "dsh-mb-pills", children: pillRows }),
+					rowProblems.pills === undefined
+						? null
+						: jsx("div", { className: "dsh-mb-pill-problem", children: rowProblems.pills }),
+					jsx("button", {
+						type: "button",
+						className: "dsh-mb-add",
+						onClick: () => updateGroup({ pills: [...group.pills, blankPill()] }),
+						children: t("addPill")
+					}),
+					jsx("div", {
+						className: "dsh-mb-foot",
+						children: jsx("span", { className: "dsh-mb-preview", children: previewChildren })
 					})
 				]
 			});
 		}
 
 		/**
-		 * The page's form: a staged copy of the entry's rules with one atomic save.
+		 * The page's form: a staged copy of the entry's model groups with one
+		 * atomic save.
 		 *
 		 * Reads and writes ride the shared settings form (`configForms`), the same
 		 * transport the label occupant uses, so a save here is what the badges
@@ -325,7 +410,7 @@ window.__ModuleLoader__.load({
 			const tones = ctx.tones ?? DEFAULT_TONES;
 			const toneOf = ctx.toneOf ?? defaultToneOf;
 			const preview = ctx.preview ?? defaultPreview;
-			const groups = catalog.groups;
+			const catalogGroups = catalog.groups;
 			// `form` is the configForms controller: React wants a subscribe
 			// function and a getSnapshot function, not the snapshot itself.
 			const snapshot = React.useSyncExternalStore(
@@ -333,7 +418,7 @@ window.__ModuleLoader__.load({
 				React.useCallback(() => form.getSnapshot(), [form])
 			);
 
-			const stored = React.useMemo(() => toRules(snapshot.value), [snapshot]);
+			const stored = React.useMemo(() => toGroups(snapshot.value), [snapshot]);
 			const [draft, setDraft] = React.useState(stored);
 			/** Revision the edit began against; `undefined` while nothing is edited. */
 			const [baseline, setBaseline] = React.useState(undefined);
@@ -348,38 +433,42 @@ window.__ModuleLoader__.load({
 				const before = previousStored.current;
 				if (busy) return;
 				previousStored.current = stored;
-				setDraft((current) => (sameRules(current, before) ? stored : current));
+				setDraft((current) => (sameGroups(current, before) ? stored : current));
 			}, [stored, busy]);
 
-			const dirty = !sameRules(draft, stored);
+			const dirty = !sameGroups(draft, stored);
 			const problems = validate(draft, t);
 			const blocked = Object.keys(problems).length > 0;
 			const unwritable = !editable(snapshot);
 			const canSave = dirty && !blocked && !busy && !unwritable;
 
-			const changeRule = React.useCallback((index, next) => {
+			const changeGroup = React.useCallback((index, next) => {
 				setBaseline((current) => current ?? snapshot.revision);
-				setDraft((current) => current.map((rule, at) => (at === index ? next : rule)));
+				setDraft((current) => current.map((group, at) => (at === index ? next : group)));
 			}, [snapshot.revision]);
-			const removeRule = React.useCallback((index) => {
+			const removeGroup = React.useCallback((index) => {
 				setBaseline((current) => current ?? snapshot.revision);
 				setDraft((current) => current.filter((_, at) => at !== index));
 			}, [snapshot.revision]);
-			const addRule = React.useCallback(() => {
+			const addGroup = React.useCallback(() => {
 				setBaseline((current) => current ?? snapshot.revision);
-				setDraft((current) => [...current, blankRule(groups[0]?.id)]);
-			}, [groups, snapshot.revision]);
+				setDraft((current) => [...current, blankGroup(catalogGroups[0]?.id)]);
+			}, [catalogGroups, snapshot.revision]);
 
 			const save = async () => {
 				if (!canSave) return;
 				const sent = baseline ?? snapshot.revision;
 				setBusy(true);
 				setError(null);
-				const labels = draft.map((rule) => {
-					const entry = { provider: rule.provider.trim(), badge: rule.badge.trim() };
-					if (rule.model !== undefined) entry.model = rule.model;
-					if (rule.name !== undefined) entry.name = rule.name;
-					if (rule.color !== undefined) entry.color = rule.color;
+				const labels = draft.map((group) => {
+					const entry = { provider: group.provider.trim() };
+					if (group.model !== undefined) entry.model = group.model;
+					if (group.name !== undefined) entry.name = group.name;
+					entry.pills = group.pills.map((item) => {
+						const pill = { badge: item.badge.trim() };
+						if (item.color !== undefined) pill.color = item.color;
+						return pill;
+					});
 					return entry;
 				});
 				const accepted = await form.mutate([{ op: "set", path: ["labels"], value: labels }], sent);
@@ -422,21 +511,21 @@ window.__ModuleLoader__.load({
 					draft.length === 0
 						? jsx("div", { className: "dsh-mb-empty", children: t("empty") })
 						: jsx("div", {
-							className: "dsh-mb-rules",
-							children: draft.map((rule, index) => jsx(RuleRow, {
-								rule,
+							className: "dsh-mb-groups",
+							children: draft.map((group, index) => jsx(GroupCard, {
+								group,
 								index,
-								groups,
+								catalogGroups,
 								problems,
 								tones,
 								toneOf,
 								preview,
-								onChange: changeRule,
-								onRemove: removeRule,
+								onChange: changeGroup,
+								onRemove: removeGroup,
 								t
 							}, index))
 						}),
-					jsx("button", { type: "button", className: "dsh-mb-add", onClick: addRule, children: t("addRule") }),
+					jsx("button", { type: "button", className: "dsh-mb-add", onClick: addGroup, children: t("addGroup") }),
 					jsxs("div", {
 						className: "dsh-mb-actions",
 						children: [

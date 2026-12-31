@@ -2,7 +2,7 @@
 
 Configurable badges next to model names in the DeepSeek Harness composer model selector.
 
-Targets DeepSeek Harness `0.4.0-rc.1`.
+Targets DeepSeek Harness `0.4.0-rc.2`.
 
 English | [中文](README.zh.md)
 
@@ -10,9 +10,9 @@ English | [中文](README.zh.md)
 
 ## What it does
 
-While it is enabled, this plugin is the only source of badges on model names in the composer. It claims the `conversation.input.model.label` slot and renders the whole label itself: the catalog name followed by one small pill, with the same shape and tones as the Harness tag component, for every matching rule in configuration order. The official catalog carries one optional badge per model; several is this plugin's extension. Claiming the slot keeps the selector's own rendering — the catalog name plus its `model.badge` — off the label.
+While it is enabled, this plugin is the only source of badges on model names in the composer. It claims the `conversation.input.model.label` slot and renders the whole label itself: the catalog name followed by every pill from each matching model group, in configuration order, with the same shape and tones as the Harness tag component. The official catalog carries one optional badge per model; several is this plugin's extension. Claiming the slot keeps the selector's own rendering — the catalog name plus its `model.badge` — off the label.
 
-The plugin replaces the Harness default badge policy: with no rules, or for a model without a matching rule, the label is the bare catalog name. Disabling the plugin restores the official badge.
+A model is configured once: several pills for the same provider + model live in one model group. The plugin replaces the Harness default badge policy: with no groups, or for a model without a matching group, the label is the bare catalog name. Disabling the plugin restores the official badge.
 
 ## Install
 
@@ -20,7 +20,7 @@ The plugin replaces the Harness default badge policy: with no rules, or for a mo
 dsh plugin --profile <name> add dsh-model-badge
 ```
 
-Open the bundle's detail page (Plugins in the sidebar → Installed → dsh-model-badge) to configure it: add rules, pick a provider and model from the catalog, type the badge text, choose a tone, and watch the preview update. Saving applies live without a restart; the page is its own client artifact, loaded the first time you open it.
+Open the bundle's detail page (Plugins in the sidebar → Installed → dsh-model-badge) to configure it: add a model group, pick a provider and a model from the catalog (or leave the model blank for all models), add several badges to that group with their own text and tone, and watch the whole label preview update. Saving applies live without a restart; the page is its own client artifact, loaded the first time you open it.
 
 Or write the profile's `cordis.patch.yml` directly:
 
@@ -30,22 +30,35 @@ Or write the profile's `cordis.patch.yml` directly:
     labels:
       - provider: deepseek-official
         model: deepseek-flash
-        badge: '1017'
+        pills:
+          - badge: '1017'
+          - badge: beta
+            color: warning
       - provider: deepseek-account
-        model: deepseek-v4-pro
-        badge: Pro
-        color: success
+        pills:
+          - badge: Pro
+            color: success
 ```
 
 Both edit the same `labels` field; a save from the page is written to this file.
 
-## Rules
+## Model groups and pills
+
+`labels` is an array of model groups. Each group picks a provider and a model once and lists every pill that model should carry.
+
+Model group fields:
 
 | Field | Required | Meaning |
 |---|---|---|
 | `provider` | yes | Provider id, as listed under `providers` in the profile |
-| `model` | no | Exact model id; omit to match every model of that provider |
-| `name` | no | Exact catalog display name, to disambiguate same-named models |
+| `model` | no | Exact model id; omit to skip the model filter and match every model of that provider |
+| `name` | no | Exact catalog display name, to disambiguate same-named models; the page does not edit it separately and clears it when the provider or model changes |
+| `pills` | yes | The pills drawn for every matching model, at least one |
+
+Pill fields:
+
+| Field | Required | Meaning |
+|---|---|---|
 | `badge` | yes | Pill text. Quote `'1017'` — unquoted, YAML parses it as a number |
 | `color` | no | Tone, described below; defaults to `info` |
 
@@ -59,19 +72,23 @@ Both edit the same `labels` field; a save from the page is written to this file.
 
 All five tones and the theme tokens follow the light and dark palettes automatically.
 
-Matching is evaluated per model: every rule whose `provider` matches and whose `model` / `name` is either unset or equal gets a pill. A `provider`-only rule therefore marks every model of that provider.
+Matching is evaluated per model, group by group: every group whose `provider` matches and whose `model` / `name` is either unset or equal contributes all of its pills. Groups render in array order and the pills inside a group render in `pills` order. A `provider`-only group therefore marks every model of that provider; a model matching both an all-models group and its own group receives both. When several groups match one model, their pills follow the order of those groups in `labels`.
+
+### Legacy flat rules
+
+Before 1.3.0, each `labels` item was one rule (`provider` / `model` / `name` / `badge` / `color`), so several pills for one model needed several entries. Old entries still load: the Host folds rules that share a target into one model group when it reads the configuration, and the next save writes the grouped shape. There is no manual migration. After folding, the pills of one target sit together at that target's first position, so a provider-wide rule placed between rules of one model no longer interleaves with them.
 
 ## How it works
 
-Badge rules travel from the profile patch to the browser:
+Badge configuration travels from the profile patch to the browser:
 
-1. `cordis.patch.yml` sets the `labels` field.
-2. The Host `Config` marks `labels` volatile.
+1. `cordis.patch.yml` sets the `labels` field (model groups, or legacy flat rules).
+2. The Host `Config` validates it and folds legacy flat rules into model groups with a schema transform; `labels` is marked volatile.
 3. `settings.describe` projects only volatile fields.
 4. The browser's `configForms` service mirrors that projection.
 5. The label and the configuration page read `ctx.configForms.get('model-badge')` and subscribe to its snapshot, so a save re-renders both without a restart.
 
-The configuration page registers through `plugins.bundle.config` under the package name and reads its copy from the plugin's `model-badge` locale namespace through `ctx.locale.bind()`, so switching the Harness UI language switches its labels, placeholders and save status; provider and model names stay as the Host catalog spells them. Its provider and model pickers read the Host model catalog through the `models` Remote namespace (`remote.models.catalog()`); the client plugin declares that namespace as `remote:models`. If that catalog request fails, the pickers fall back to free-text inputs and the page logs a warning; saving still works.
+The configuration page registers through `plugins.bundle.config` under the package name and reads its copy from the plugin's `model-badge` locale namespace through `ctx.locale.bind()`, so switching the Harness UI language switches its labels, placeholders and save status; provider and model names stay as the Host catalog spells them. Its provider and model pickers read the Host model catalog through the `models` Remote namespace (`remote.models.catalog()`); the client plugin declares that namespace as `remote:models`. If that catalog request fails, the pickers fall back to free-text inputs and the page logs a warning; saving still works. A provider or model that is no longer in the catalog stays visible as an option marked `not in current catalog` instead of being blanked.
 
 `index.js` disables the auto-generated form for this entry (`settings.configure({ auto: false }, ctx.fiber)`), so the `labels` field is edited in one place.
 
@@ -81,8 +98,8 @@ The badge and page stylesheets are constants. `apply` installs the badge sheet i
 
 ## Known limitations
 
-- **Slot claim at `priority: -1`.** `conversation.input.model.label` is a `single` slot; the plugin claims it for as long as it is enabled, regardless of configured rules, and the registration at `priority: -1` shadows an occupant at the default priority. If the registration is refused, the failure is logged and the selector keeps its own fallback rendering.
-- **Catalog badge fallback.** The catalog's `model.badge` is not used as a fallback even for a model with no matching rule; for example, the version tag the DeepSeek listing publishes for a model is not drawn.
+- **Slot claim at `priority: -1`.** `conversation.input.model.label` is a `single` slot; the plugin claims it for as long as it is enabled, regardless of configured groups, and the registration at `priority: -1` shadows an occupant at the default priority. If the registration is refused, the failure is logged and the selector keeps its own fallback rendering.
+- **Catalog badge fallback.** The catalog's `model.badge` is not used as a fallback even for a model with no matching group; for example, the version tag the DeepSeek listing publishes for a model is not drawn.
 - **Text-only pills.** The slot is inline content; clicks, focus and selection stay with the model selector.
 - **Locally drawn pills.** A runtime import would tie a cosmetic detail to the Harness module table and version, where a mismatch blanks the label.
 
@@ -90,11 +107,13 @@ The badge and page stylesheets are constants. `apply` installs the badge sheet i
 
 | File | Role |
 |---|---|
-| `index.js` | Host half: declares `Config`, disables the generated generic form |
-| `client.js` | Browser half: claims the model label slot whenever enabled, reads config, draws the configured pills, registers the configuration page entry and its locale dictionaries |
+| `index.js` | Host half: declares `Config` (including the schema transform that folds legacy flat rules into model groups) and disables the generated generic form |
+| `labels.js` | Pure function that folds legacy flat rules and model groups into model groups, shared by the Host schema and tests |
+| `client.js` | Browser half: claims the model label slot whenever enabled, reads config, draws each group's pills, registers the configuration page entry and its locale dictionaries |
 | `client.settings.js` | Configuration page, a package-local client chunk loaded on demand through `require.async` |
 | `test/bundle-shape.test.js` | Checks each bundle's opening registration, its id and factory, and that both bundles deliver their registrations when composed into one batch (`npm test`) |
-| `test/client-contract.test.js` | Checks the client's `remote:models` declaration and configured pills on the label slot, the configuration page's catalog read through `remote.models.catalog()`, its provider and model selects, and the warning and free-text fallback when that load fails (`npm test`) |
+| `test/client-contract.test.js` | Checks the client's `remote:models` declaration and grouped pills on the label slot, the configuration page's catalog read through `remote.models.catalog()`, adding several pills to one model group and saving the grouped shape, and the warning and free-text fallback when that load fails (`npm test`) |
+| `test/labels.test.js` | Checks folding of legacy flat rules into groups, idempotence of grouped input, and normalization of mixed shapes (`npm test`) |
 | `cordis.patch.yml` | Bundle patch that mounts the plugin |
 | `locale/*.json` | Display name and description |
 | `icon.svg` | Plugin icon |

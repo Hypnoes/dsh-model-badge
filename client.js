@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 	 * is the only source of model badges and disabling it restores the official
 	 * catalog badge.
 	 *
-	 * Rules come from this plugin's `labels` config through
+	 * Model groups come from this plugin's `labels` config through
 	 * `configForms.get(entryId)`, so edits apply live. The pill is drawn with
 	 * theme tokens and imports no Harness Client package, because a throw in a
 	 * required one blanks the slot. The factory is documented here rather than
@@ -80,9 +80,14 @@ window.__ModuleLoader__.load({
 			remove: "移除",
 			loading: "正在读取配置…",
 			unavailable: "Host 未提供该项配置，插件可能未启用。",
-			hint: "规则按顺序匹配，一条规则渲染一个胶囊。留空模型表示该 provider 下的全部模型。",
-			empty: "还没有规则。没有规则时，所有模型都不显示任何胶囊（包括官方目录角标）—— 插件启用期间由它独占徽标。",
-			addRule: "添加规则",
+			hint: "每个模型组选择一个 provider 和一个模型；留空模型表示该 provider 下的全部模型。组内每个胶囊按顺序渲染。",
+			empty: "还没有模型组。没有规则时，所有模型都不显示任何胶囊（包括官方目录角标）—— 插件启用期间由它独占徽标。",
+			addGroup: "+ 添加模型组",
+			addPill: "+ 添加胶囊",
+			removeModel: "移除模型",
+			removePill: "移除胶囊",
+			notInCatalog: "不在当前目录",
+			pillsRequired: "至少需要一个胶囊。",
 			readOnly: "本部署的设置为只读。",
 			unsaved: "有未保存的修改。",
 			cancel: "取消",
@@ -113,9 +118,14 @@ window.__ModuleLoader__.load({
 			remove: "Remove",
 			loading: "Reading configuration…",
 			unavailable: "The Host does not serve this configuration; the plugin may be disabled.",
-			hint: "Rules match in order, and each matching rule draws one badge. A blank model matches every model of that provider.",
-			empty: "No rules yet. While the plugin is enabled it owns the badge: with no rules, no model shows any badge, the catalog's own included.",
-			addRule: "Add rule",
+			hint: "Each model group picks one provider and one model; a blank model matches every model of that provider. Every badge in a group is drawn in order.",
+			empty: "No model groups yet. While the plugin is enabled it owns the badge: with no groups, no model shows any badge, the catalog's own included.",
+			addGroup: "+ Add model group",
+			addPill: "+ Add badge",
+			removeModel: "Remove model",
+			removePill: "Remove badge",
+			notInCatalog: "not in current catalog",
+			pillsRequired: "At least one badge is required.",
 			readOnly: "Settings are read-only on this deployment.",
 			unsaved: "Unsaved changes.",
 			cancel: "Cancel",
@@ -215,39 +225,54 @@ window.__ModuleLoader__.load({
 		 * table is scoped to its own `Tag` class (`._tag_…[data-tone=info]`), so
 		 * a `data-tone` on this span would never paint anything; the attribute
 		 * stays as the semantic record of the tone.
-		 * @param rule - one matched configuration rule.
+		 * @param item - one matched configured badge.
 		 */
-		function pill(rule) {
+		function pill(item) {
 			return jsx("span", {
 				className: "dsh-model-badge-pill",
-				"data-tone": toneOf(rule.color),
-				style: pillStyle(rule.color),
-				children: rule.badge
+				"data-tone": toneOf(item.color),
+				style: pillStyle(item.color),
+				children: item.badge
 			});
 		}
 		//#endregion
 
 		//#region rules
 		/**
-		 * Keep the usable rules of one settings section. An unset or empty
-		 * `labels` yields no rules, so the occupying label draws no pill at all.
+		 * Keep the usable model groups of one settings section. An unset or empty
+		 * `labels` yields no groups, so the occupying label draws no pill at all.
+		 * The Host schema already folds legacy flat rules into groups; this reader
+		 * only drops malformed entries so a bad value cannot blank the selector.
 		 * @param {unknown} value - one settings section value.
 		 */
-		function readRules(value) {
+		function readGroups(value) {
 			const raw = value !== null && typeof value === "object" && Array.isArray(value.labels) ? value.labels : [];
-			return raw.filter((rule) => rule !== null && typeof rule === "object"
-				&& typeof rule.provider === "string" && rule.provider.length > 0
-				&& typeof rule.badge === "string" && rule.badge.length > 0);
+			return raw
+				.filter((group) => group !== null && typeof group === "object"
+					&& typeof group.provider === "string" && group.provider.length > 0
+					&& Array.isArray(group.pills))
+				.map((group) => ({
+					...group,
+					pills: group.pills.filter((item) => item !== null && typeof item === "object"
+						&& typeof item.badge === "string" && item.badge.length > 0)
+				}))
+				.filter((group) => group.pills.length > 0);
 		}
 
-		/** @returns the rules matching this provider/model pair, in configured order. */
-		function matching(rules, provider, model) {
-			return rules.filter((rule) => {
-				if (rule.provider !== provider.id) return false;
-				if (rule.model !== undefined && rule.model !== model.id) return false;
-				if (rule.name !== undefined && rule.name !== model.name) return false;
-				return true;
-			});
+		/**
+		 * Collect the badges for one provider/model pair: matching groups in
+		 * configured order, and within each group its pills in list order.
+		 * @returns the matched pills, in render order.
+		 */
+		function matching(groups, provider, model) {
+			const pills = [];
+			for (const group of groups) {
+				if (group.provider !== provider.id) continue;
+				if (group.model !== undefined && group.model !== model.id) continue;
+				if (group.name !== undefined && group.name !== model.name) continue;
+				for (const item of group.pills) pills.push(item);
+			}
+			return pills;
 		}
 		//#endregion
 
@@ -272,13 +297,13 @@ window.__ModuleLoader__.load({
 			const snapshot = React.useSyncExternalStore(subscribeRules, readSnapshot, readSnapshot);
 			const name = model !== null && typeof model === "object" ? model.name : undefined;
 			if (provider === undefined || model === undefined) return name;
-			const badges = matching(readRules(snapshot.value), provider, model);
+			const badges = matching(readGroups(snapshot.value), provider, model);
 			if (badges.length === 0) return name;
 			return jsxs("span", {
 				className: "dsh-model-badge-label",
 				children: [
 					jsx("span", { className: "dsh-model-badge-name", children: name }),
-					...badges.map((rule) => pill(rule))
+					...badges.map((item) => pill(item))
 				]
 			});
 		}

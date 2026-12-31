@@ -1,6 +1,6 @@
 // Pins the client plugin's contract with Harness: the model catalog is read from
 // the `models` Remote namespace, the model label slot renders configured pills,
-// and the configuration page entry wires the form and the remote into the page.
+// and the configuration page edits one model group with several pills.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -92,12 +92,18 @@ function createReactRuntime() {
   return { React, mount, expand }
 }
 
-test('the client declares the models namespace and renders configured pills on the label slot', () => {
+test('the client declares the models namespace and renders grouped pills on the label slot', () => {
   const registration = registrationOf('client.js')
   assert.equal(registration.id, 'dsh-model-badge')
   const snapshot = {
     status: 'ready',
-    value: { labels: [{ provider: 'scnet', model: 'm1', badge: 'Flash', color: 'success' }] },
+    value: {
+      labels: [
+        { provider: 'scnet', pills: [{ badge: 'scnet', color: 'neutral' }] },
+        { provider: 'scnet', model: 'm1', pills: [{ badge: 'Flash', color: 'success' }, { badge: '1214' }] },
+        { provider: 'scnet', model: 'm2', pills: [{ badge: 'Pro', color: 'warning' }] },
+      ],
+    },
   }
   const react = {
     useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
@@ -131,31 +137,65 @@ test('the client declares the models namespace and renders configured pills on t
   assert.deepEqual(plain(Object.keys(label.options).sort()), ['locale', 'name', 'priority'])
   assert.equal(registrations.find((entry) => entry.options.name === 'plugins.bundle.config')?.options.key, 'dsh-model-badge')
 
+  // Provider-wide group first, then the matching model group; both keep pill order.
   const tree = label.component({ provider: { id: 'scnet', name: 'SCNet' }, model: { id: 'm1', name: 'M1' } })
   assert.equal(tree.type, 'span')
   assert.equal(tree.props.className, 'dsh-model-badge-label')
-  assert.equal(tree.props.children[0].type, 'span')
+  assert.deepEqual(plain(tree.props.children.map((child) => child.props.children)), ['M1', 'scnet', 'Flash', '1214'])
   assert.equal(tree.props.children[0].props.className, 'dsh-model-badge-name')
-  assert.equal(tree.props.children[0].props.children, 'M1')
-  assert.equal(tree.props.children[1].props.children, 'Flash')
+
+  const second = label.component({ provider: { id: 'scnet', name: 'SCNet' }, model: { id: 'm2', name: 'M2' } })
+  assert.deepEqual(plain(second.props.children.map((child) => child.props.children)), ['M2', 'scnet', 'Pro'])
+
+  const bare = label.component({ provider: { id: 'other', name: 'Other' }, model: { id: 'm1', name: 'M1' } })
+  assert.equal(bare, 'M1', 'a model with no matching group stays the bare catalog name')
 })
 
-/** The form snapshot every configuration-page test starts from. */
+/** The form snapshot every configuration-page test starts from: one group, two pills. */
 const formSnapshot = {
   status: 'ready',
-  value: { labels: [{ provider: 'scnet', model: 'm1', badge: 'Flash', color: 'success' }] },
+  value: {
+    labels: [{
+      provider: 'scnet',
+      model: 'm1',
+      pills: [{ badge: 'Flash', color: 'success' }, { badge: '1214', color: 'warning' }],
+    }],
+  },
   revision: 1,
   writable: true,
 }
 
+/** A ready two-provider catalog shared by the configuration-page tests. */
+const readyCatalog = async () => ({
+  ok: true,
+  value: {
+    groups: [
+      { id: 'scnet', name: 'SCNet', models: [{ id: 'm1', name: 'M1' }, { id: 'm2' }] },
+      { id: 'other', name: 'Other', models: [{ id: 'm9', name: 'M9' }] },
+      { id: 'empty', name: 'Empty', models: [] },
+    ],
+  },
+})
+
 /** Mount the configuration page, run its effects once, and expose the rendered controls. */
-async function pageViewModel(catalog, overrides) {
+async function pageViewModel(catalog, overrides = {}, formOptions = {}) {
   const runtime = createReactRuntime()
   const registration = registrationOf('client.settings.js', overrides)
   const exported = registration.factory(requireFrom(runtime.React))
+  const state = formOptions.snapshot ?? formSnapshot
+  const mutations = []
+  const form = {
+    subscribe: () => () => {},
+    getSnapshot: () => state,
+    mutate: async (ops, revision) => {
+      mutations.push({ ops: plain(ops), revision })
+      return true
+    },
+    ...formOptions,
+  }
   const ctx = {
     t: (key) => key,
-    form: { subscribe: () => () => {}, getSnapshot: () => formSnapshot },
+    form,
     remote: { models: { catalog } },
   }
   const page = exported.ConfigPage({ ctx, props: { view: 'page' } })
@@ -164,37 +204,38 @@ async function pageViewModel(catalog, overrides) {
   await new Promise((resolve) => setImmediate(resolve))
   const formElement = body.rerender()
   assert.equal(typeof formElement.type, 'function', 'the page renders the configuration form')
-  const form = runtime.mount(formElement.type, formElement.props)
-  const controls = () => runtime.expand(form.tree)
+  const mounted = runtime.mount(formElement.type, formElement.props)
+  const all = (type) => runtime.expand(mounted.tree).filter((element) => element.type === type)
+  const controls = () => runtime.expand(mounted.tree)
     .filter((element) => element.type === 'select' || element.type === 'input')
   const byLabel = (label) => controls().find((element) => element.props['aria-label'] === label)
+  const allByLabel = (label) => controls().filter((element) => element.props['aria-label'] === label)
   const labels = (type) => plain(controls()
     .filter((element) => element.type === type)
     .map((element) => element.props['aria-label'])
     .sort())
-  const options = (label) => plain(byLabel(label).props.children
+  const optionsOf = (element) => plain(element.props.children
     .map((option) => ({ value: option.props.value, label: option.props.children })))
-  return { form, byLabel, labels, options }
+  const options = (label) => optionsOf(byLabel(label))
+  const buttons = () => all('button').map((button) => ({
+    text: button.props.children,
+    disabled: button.props.disabled,
+    onClick: button.props.onClick,
+  }))
+  const button = (text) => buttons().find((candidate) => candidate.text === text)
+  return { form: mounted, byLabel, allByLabel, labels, options, optionsOf, buttons, button, mutations }
 }
 
 test('a ready catalog fills the provider and model selectors from the catalog', async () => {
   let calls = 0
   const view = await pageViewModel(async () => {
     calls += 1
-    return {
-      ok: true,
-      value: {
-        groups: [
-          { id: 'scnet', name: 'SCNet', models: [{ id: 'm1', name: 'M1' }, { id: 'm2' }] },
-          { id: 'other', name: 'Other', models: [{ id: 'm9', name: 'M9' }] },
-          { id: 'empty', name: 'Empty', models: [] },
-        ],
-      },
-    }
+    return readyCatalog()
   })
   assert.equal(calls, 1, 'the catalog must be requested from remote.models.catalog()')
-  assert.deepEqual(view.labels('select'), ['color', 'model', 'provider'])
-  assert.deepEqual(view.labels('input'), ['badge'])
+  assert.deepEqual(view.labels('select'), ['color', 'color', 'model', 'provider'])
+  assert.deepEqual(view.labels('input'), ['badge', 'badge'])
+  assert.deepEqual(view.allByLabel('badge').map((element) => element.props.value), ['Flash', '1214'])
   assert.equal(view.byLabel('provider').props.value, 'scnet')
   assert.deepEqual(view.options('provider'), [
     { value: '', label: 'chooseProvider' },
@@ -219,6 +260,87 @@ test('a ready catalog fills the provider and model selectors from the catalog', 
   assert.deepEqual(view.options('model'), [
     { value: '', label: 'allModels' },
     { value: 'm9', label: 'M9' },
+  ])
+})
+
+test('several pills share one model group and saving writes the grouped shape', async () => {
+  const view = await pageViewModel(readyCatalog)
+
+  view.allByLabel('badge')[1].props.onChange({ target: { value: 'edited' } })
+  view.form.rerender()
+  view.button('addPill').onClick()
+  view.form.rerender()
+  assert.equal(view.allByLabel('badge').length, 3, 'adding a pill keeps it inside the same group')
+  assert.equal(view.allByLabel('model').length, 1, 'the model is not selected again')
+  assert.equal(view.allByLabel('provider').length, 1)
+
+  view.allByLabel('badge')[2].props.onChange({ target: { value: 'fresh' } })
+  view.form.rerender()
+  const save = view.button('save')
+  assert.equal(save.disabled, false)
+  save.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.equal(view.mutations.length, 1)
+  assert.deepEqual(view.mutations[0].ops, [{
+    op: 'set',
+    path: ['labels'],
+    value: [{
+      provider: 'scnet',
+      model: 'm1',
+      pills: [
+        { badge: 'Flash', color: 'success' },
+        { badge: 'edited', color: 'warning' },
+        { badge: 'fresh' },
+      ],
+    }],
+  }])
+})
+
+test('adding a model group creates a second card and defaults to the first provider', async () => {
+  const view = await pageViewModel(readyCatalog)
+  view.button('addGroup').onClick()
+  view.form.rerender()
+
+  assert.equal(view.allByLabel('provider').length, 2)
+  assert.equal(view.allByLabel('model').length, 2)
+  assert.equal(view.allByLabel('model')[1].props.value, '')
+  assert.equal(view.allByLabel('provider')[1].props.value, 'scnet')
+  assert.equal(view.allByLabel('badge').length, 3, 'the new group starts with one empty pill')
+  assert.equal(view.button('save').disabled, true, 'an empty pill still blocks saving')
+})
+
+test('values missing from the catalog stay visible as options or free text', async () => {
+  const snapshot = {
+    ...formSnapshot,
+    value: {
+      labels: [
+        { provider: 'gone', model: 'old', pills: [{ badge: 'legacy' }] },
+        { provider: 'scnet', model: 'removed', pills: [{ badge: 'removed' }] },
+      ],
+    },
+  }
+  const view = await pageViewModel(readyCatalog, {}, { snapshot })
+
+  assert.equal(view.allByLabel('provider')[0].type, 'select')
+  assert.equal(view.allByLabel('provider')[0].props.value, 'gone')
+  assert.deepEqual(view.optionsOf(view.allByLabel('provider')[0]), [
+    { value: '', label: 'chooseProvider' },
+    { value: 'scnet', label: 'SCNet' },
+    { value: 'other', label: 'Other' },
+    { value: 'gone', label: 'gone (notInCatalog)' },
+  ])
+
+  const models = view.allByLabel('model')
+  assert.equal(models[0].type, 'input', 'a provider outside the catalog falls back to a model text input')
+  assert.equal(models[0].props.value, 'old')
+  assert.equal(models[1].type, 'select')
+  assert.equal(models[1].props.value, 'removed')
+  assert.deepEqual(view.optionsOf(models[1]), [
+    { value: '', label: 'allModels' },
+    { value: 'm1', label: 'M1' },
+    { value: 'm2', label: 'm2' },
+    { value: 'removed', label: 'removed (notInCatalog)' },
   ])
 })
 
@@ -290,8 +412,8 @@ for (const [kind, catalog] of [
     const view = await pageViewModel(catalog, {
       console: { warn: (...args) => warnings.push(args) },
     })
-    assert.deepEqual(view.labels('select'), ['color'])
-    assert.deepEqual(view.labels('input'), ['badge', 'model', 'provider'])
+    assert.deepEqual(view.labels('select'), ['color', 'color'])
+    assert.deepEqual(view.labels('input'), ['badge', 'badge', 'model', 'provider'])
     assert.equal(warnings.length, 1)
     assert.match(warnings[0].map(String).join(' '), /catalog/i)
   })

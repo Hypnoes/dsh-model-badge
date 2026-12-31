@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 - 2027-01-01
+
+### Changed
+
+- `labels` now stores model groups: `{ provider, model?, name?, pills: [{ badge, color? }] }`.
+  Pills for one model share the group's provider and model filter, so those are selected
+  once instead of being repeated for every pill. The label slot renders matching groups in
+  order and each group's pills in list order.
+- The configuration page edits one card per model group: provider and model pickers, a
+  list of pills with text and tone, `+ Add badge`, and a preview of the whole label.
+  Existing values missing from the current catalog stay visible with a `not in current
+  catalog` suffix; a provider whose catalog failed to load still falls back to free text.
+- Legacy flat entries (`{ provider, model?, name?, badge, color? }`) keep loading: the Host
+  `Config` schema folds them into groups at first load, and the next save writes the
+  grouped shape. Pills of one target move together at that target's first position, so a
+  provider-wide rule placed between rules of one model no longer interleaves with them.
+- Targets Harness `0.4.0-rc.2`.
+
 ## 1.2.2 - 2026-12-27
 
 ### Fixed

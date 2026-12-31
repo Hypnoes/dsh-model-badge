@@ -6,5 +6,6 @@ Thumbs.db
 # Scratch output from local debugging and tooling
 *.tmp
 *.log
+*.preview.png
 .audit/
 .spec/
