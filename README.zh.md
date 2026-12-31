@@ -76,14 +76,14 @@ dsh plugin --profile <名字> add dsh-model-badge
 
 ### 旧版扁平规则
 
-1.3.0 之前，`labels` 的每一项是一条规则（`provider` / `model` / `name` / `badge` / `color`），同一模型有多个胶囊就要写多条。旧格式仍会被读取：Host 在加载配置时把同一目标的规则折叠成一个模型组，保存后写成新的分组结构，不需要手动迁移。折叠后，同一目标的胶囊一起位于该目标首次出现的位置，因此如果旧配置把一条「全部模型」规则夹在同一模型的规则之间，这些胶囊在组内会相邻，不再与它交错。
+1.3.0 之前，`labels` 的每一项是一条规则（`provider` / `model` / `name` / `badge` / `color`），同一模型有多个胶囊就要写多条。旧格式仍会被读取：Host 的 `Config` schema 同时接受旧版扁平规则和新版模型组，配置页与标签在读取时把同一目标的规则折叠成一个模型组，保存后写成新的分组结构，不需要手动迁移。折叠后，同一目标的胶囊一起位于该目标首次出现的位置，因此如果旧配置把一条「全部模型」规则夹在同一模型的规则之间，这些胶囊在组内会相邻，不再与它交错。
 
 ## 工作原理
 
 徽标配置从 profile 补丁传到浏览器：
 
 1. `cordis.patch.yml` 设置 `labels` 字段（模型组数组，或旧版扁平规则）。
-2. Host `Config` 校验配置，并用 schema transform 把旧版扁平规则折叠成模型组；`labels` 标记为 volatile。
+2. Host `Config` 校验配置，`labels` 同时接受模型组数组和旧版扁平规则，并标记为 volatile。
 3. `settings.describe` 只投影 volatile 字段。
 4. 浏览器的 `configForms` 服务镜像这份投影。
 5. 标签与配置页读取 `ctx.configForms.get('model-badge')` 并订阅其快照，因此保存后两者都即时重渲染。
@@ -107,13 +107,11 @@ dsh plugin --profile <名字> add dsh-model-badge
 
 | 文件 | 角色 |
 |---|---|
-| `index.js` | Host 侧：声明 `Config`（含把旧扁平规则折叠为模型组的 schema transform），关闭自动生成的通用表单 |
-| `labels.js` | 把旧版扁平规则和模型组统一折叠为模型组的纯函数，供 Host schema 与测试复用 |
+| `index.js` | Host 侧：声明 `Config`（同时接受模型组数组和旧版扁平规则），关闭自动生成的通用表单 |
 | `client.js` | 浏览器侧：启用即占用模型标签槽位、读配置、按模型组绘制胶囊，注册配置页入口及其语言字典 |
 | `client.settings.js` | 配置页，包内 client chunk，经 `require.async` 按需加载 |
 | `test/bundle-shape.test.js` | 检查每个 bundle 开头的注册语句、其 id 与 factory，以及两个 bundle 在同一次加载中一起执行时都能成功注册（`npm test`） |
-| `test/client-contract.test.js` | 检查客户端的 `remote:models` 声明与标签槽位上的分组胶囊、配置页经 `remote.models.catalog()` 读取模型目录、同一模型组添加多个胶囊并保存为分组结构，以及目录加载失败时的警告与文本框回退（`npm test`） |
-| `test/labels.test.js` | 检查旧版扁平规则折叠为模型组、分组输入的幂等性与混合格式归一化（`npm test`） |
+| `test/client-contract.test.js` | 检查客户端的 `remote:models` 声明、标签槽位上的分组胶囊与旧版扁平规则折叠、配置页经 `remote.models.catalog()` 读取模型目录、同一模型组添加多个胶囊并保存为分组结构，以及目录加载失败时的警告与文本框回退（`npm test`） |
 | `cordis.patch.yml` | 挂载插件用的 bundle patch |
 | `locale/*.json` | 显示名称与描述 |
 | `icon.svg` | 插件图标 |

@@ -107,5 +107,5 @@
 
   <!-- Footnotes -->
   <text class="foot" x="32" y="574">数据源：remote.models.catalog()，与模型选择器同一份目录；选项显示 name、保存 id。</text>
-  <text class="foot" x="32" y="596">旧版扁平规则加载时自动折叠为模型组；目录里没有的旧值保留并标注「不在当前目录」。</text>
+  <text class="foot" x="32" y="596">旧版扁平规则读取时自动折叠为模型组；目录里没有的旧值保留并标注「不在当前目录」。</text>
 </svg>

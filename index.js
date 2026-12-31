@@ -9,7 +9,6 @@
  * A non-volatile field would never reach that projection.
  */
 import z from "@deepseek-ai/schemastery";
-import { normalizeLabels } from "./labels.js";
 
 export const name = "model-badge";
 
@@ -43,10 +42,13 @@ const ModelGroup = z.object({
 
 /**
  * The flat rule shape used before 1.3.0. It is accepted only so an existing
- * configuration keeps loading without an edit: the schema transform below
- * rewrites both shapes into model groups, so the browser halves only ever see
- * the grouped form. A group has no `badge`, a legacy rule has no `pills`, which
- * is what lets the union tell them apart.
+ * configuration keeps loading without an edit. The browser halves fold these
+ * entries into model groups when they read the settings snapshot. A group has
+ * no `badge`, a legacy rule has no `pills`, which is what lets the union tell
+ * them apart. The normalization cannot live in a schema transform: the Host
+ * projects a volatile field by serializing its schema to the browser, and the
+ * function callback does not survive that serialization, which leaves the
+ * configuration page stuck on its loading state.
  */
 const LegacyRule = z.object({
 	provider: z.string().min(1).required(),
@@ -63,14 +65,14 @@ export const Config = z.object({
 	 * its provider and model. Volatile so the settings seam serves the groups to
 	 * the browser and an edit applies without a restart.
 	 *
-	 * The transform is also the migration: legacy flat rules are folded into
-	 * groups here (see labels.js), which keeps every reader on one shape.
+	 * Both shapes are accepted here; the browser halves normalize legacy flat
+	 * rules into groups on read, and the next save writes the grouped shape.
 	 * Empty (the default) means "no badges": the browser half still occupies the
 	 * label seat — that is what keeps the catalog's own badge off the label —
 	 * and draws the bare catalog name for every model. Only groups belong here;
 	 * the catalog badge is never restated, because the plugin suppresses it.
 	 */
-	labels: z.transform(z.array(z.union([ModelGroup, LegacyRule])), normalizeLabels).default([]).volatile()
+	labels: z.array(z.union([ModelGroup, LegacyRule])).default([]).volatile()
 });
 
 /**

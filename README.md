@@ -76,14 +76,14 @@ Matching is evaluated per model, group by group: every group whose `provider` ma
 
 ### Legacy flat rules
 
-Before 1.3.0, each `labels` item was one rule (`provider` / `model` / `name` / `badge` / `color`), so several pills for one model needed several entries. Old entries still load: the Host folds rules that share a target into one model group when it reads the configuration, and the next save writes the grouped shape. There is no manual migration. After folding, the pills of one target sit together at that target's first position, so a provider-wide rule placed between rules of one model no longer interleaves with them.
+Before 1.3.0, each `labels` item was one rule (`provider` / `model` / `name` / `badge` / `color`), so several pills for one model needed several entries. Old entries still load: the Host `Config` schema accepts both legacy flat rules and model groups, the configuration page and the label fold rules that share a target into one model group when they read the configuration, and the next save writes the grouped shape. There is no manual migration. After folding, the pills of one target sit together at that target's first position, so a provider-wide rule placed between rules of one model no longer interleaves with them.
 
 ## How it works
 
 Badge configuration travels from the profile patch to the browser:
 
 1. `cordis.patch.yml` sets the `labels` field (model groups, or legacy flat rules).
-2. The Host `Config` validates it and folds legacy flat rules into model groups with a schema transform; `labels` is marked volatile.
+2. The Host `Config` validates it — `labels` accepts both model groups and legacy flat rules — and marks `labels` volatile.
 3. `settings.describe` projects only volatile fields.
 4. The browser's `configForms` service mirrors that projection.
 5. The label and the configuration page read `ctx.configForms.get('model-badge')` and subscribe to its snapshot, so a save re-renders both without a restart.
@@ -107,13 +107,11 @@ The badge and page stylesheets are constants. `apply` installs the badge sheet i
 
 | File | Role |
 |---|---|
-| `index.js` | Host half: declares `Config` (including the schema transform that folds legacy flat rules into model groups) and disables the generated generic form |
-| `labels.js` | Pure function that folds legacy flat rules and model groups into model groups, shared by the Host schema and tests |
+| `index.js` | Host half: declares `Config` (accepting both model groups and legacy flat rules) and disables the generated generic form |
 | `client.js` | Browser half: claims the model label slot whenever enabled, reads config, draws each group's pills, registers the configuration page entry and its locale dictionaries |
 | `client.settings.js` | Configuration page, a package-local client chunk loaded on demand through `require.async` |
 | `test/bundle-shape.test.js` | Checks each bundle's opening registration, its id and factory, and that both bundles deliver their registrations when composed into one batch (`npm test`) |
-| `test/client-contract.test.js` | Checks the client's `remote:models` declaration and grouped pills on the label slot, the configuration page's catalog read through `remote.models.catalog()`, adding several pills to one model group and saving the grouped shape, and the warning and free-text fallback when that load fails (`npm test`) |
-| `test/labels.test.js` | Checks folding of legacy flat rules into groups, idempotence of grouped input, and normalization of mixed shapes (`npm test`) |
+| `test/client-contract.test.js` | Checks the client's `remote:models` declaration, grouped pills and legacy-rule folding on the label slot, the configuration page's catalog read through `remote.models.catalog()`, adding several pills to one model group and saving the grouped shape, and the warning and free-text fallback when that load fails (`npm test`) |
 | `cordis.patch.yml` | Bundle patch that mounts the plugin |
 | `locale/*.json` | Display name and description |
 | `icon.svg` | Plugin icon |

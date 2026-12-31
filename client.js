@@ -241,22 +241,39 @@ window.__ModuleLoader__.load({
 		/**
 		 * Keep the usable model groups of one settings section. An unset or empty
 		 * `labels` yields no groups, so the occupying label draws no pill at all.
-		 * The Host schema already folds legacy flat rules into groups; this reader
-		 * only drops malformed entries so a bad value cannot blank the selector.
+		 * Legacy flat rules are folded into groups here, at read time: a schema
+		 * transform cannot be used because its callback is lost when the Host
+		 * serializes the settings schema to the browser. Malformed entries are
+		 * dropped so a bad value cannot blank the selector.
 		 * @param {unknown} value - one settings section value.
 		 */
 		function readGroups(value) {
 			const raw = value !== null && typeof value === "object" && Array.isArray(value.labels) ? value.labels : [];
-			return raw
-				.filter((group) => group !== null && typeof group === "object"
-					&& typeof group.provider === "string" && group.provider.length > 0
-					&& Array.isArray(group.pills))
-				.map((group) => ({
-					...group,
-					pills: group.pills.filter((item) => item !== null && typeof item === "object"
-						&& typeof item.badge === "string" && item.badge.length > 0)
-				}))
-				.filter((group) => group.pills.length > 0);
+			const groups = [];
+			const byKey = new Map();
+			for (const entry of raw) {
+				if (entry === null || typeof entry !== "object") continue;
+				const provider = typeof entry.provider === "string" ? entry.provider : "";
+				if (provider.length === 0) continue;
+				const model = typeof entry.model === "string" && entry.model.length > 0 ? entry.model : undefined;
+				const name = typeof entry.name === "string" && entry.name.length > 0 ? entry.name : undefined;
+				const rawPills = Array.isArray(entry.pills)
+					? entry.pills
+					: typeof entry.badge === "string" ? [{ badge: entry.badge, color: entry.color }] : [];
+				const key = JSON.stringify([provider, model ?? "", name ?? ""]);
+				let group = byKey.get(key);
+				if (group === undefined) {
+					group = { provider, model, name, pills: [] };
+					byKey.set(key, group);
+					groups.push(group);
+				}
+				for (const item of rawPills) {
+					if (item === null || typeof item !== "object" || typeof item.badge !== "string" || item.badge.length === 0) continue;
+					const color = typeof item.color === "string" && item.color.length > 0 ? item.color : undefined;
+					group.pills.push({ badge: item.badge, color });
+				}
+			}
+			return groups.filter((group) => group.pills.length > 0);
 		}
 
 		/**

@@ -151,6 +151,44 @@ test('the client declares the models namespace and renders grouped pills on the 
   assert.equal(bare, 'M1', 'a model with no matching group stays the bare catalog name')
 })
 
+test('legacy flat labels are folded into model groups by the label slot', () => {
+  const registration = registrationOf('client.js')
+  const snapshot = {
+    status: 'ready',
+    value: {
+      labels: [
+        { provider: 'scnet', badge: 'scnet', color: 'neutral' },
+        { provider: 'scnet', model: 'm1', badge: 'Flash', color: 'success' },
+        { provider: 'scnet', badge: 'all', color: 'info' },
+        { provider: 'scnet', model: 'm1', badge: '1214' },
+      ],
+    },
+  }
+  const react = {
+    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+    createElement: (type, props) => ({ type, props }),
+  }
+  const exported = registration.factory(requireFrom(react))
+  const registrations = []
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: { register: () => () => {} },
+    configForms: { get: () => ({ subscribe: () => () => {}, getSnapshot: () => snapshot }) },
+    slots: {
+      inject: (_name, callback) => callback(),
+      register: (options, component) => {
+        registrations.push({ options, component })
+        return () => {}
+      },
+    },
+    remote: {},
+  }
+  exported.apply(ctx)
+  const label = registrations.find((entry) => entry.options.name === 'conversation.input.model.label')
+  const tree = label.component({ provider: { id: 'scnet', name: 'SCNet' }, model: { id: 'm1', name: 'M1' } })
+  assert.deepEqual(plain(tree.props.children.map((child) => child.props.children)), ['M1', 'scnet', 'all', 'Flash', '1214'])
+})
+
 /** The form snapshot every configuration-page test starts from: one group, two pills. */
 const formSnapshot = {
   status: 'ready',
@@ -261,6 +299,25 @@ test('a ready catalog fills the provider and model selectors from the catalog', 
     { value: '', label: 'allModels' },
     { value: 'm9', label: 'M9' },
   ])
+})
+
+test('legacy flat labels open as model group cards in the configuration page', async () => {
+  const snapshot = {
+    ...formSnapshot,
+    value: {
+      labels: [
+        { provider: 'scnet', badge: 'scnet', color: 'neutral' },
+        { provider: 'scnet', model: 'm1', badge: 'Flash', color: 'success' },
+        { provider: 'scnet', model: 'm1', badge: '1214' },
+        { provider: 'scnet', model: 'm2', badge: 'Pro', color: 'warning' },
+      ],
+    },
+  }
+  const view = await pageViewModel(readyCatalog, {}, { snapshot })
+
+  assert.equal(view.allByLabel('provider').length, 3)
+  assert.deepEqual(view.allByLabel('model').map((element) => element.props.value), ['', 'm1', 'm2'])
+  assert.deepEqual(view.allByLabel('badge').map((element) => element.props.value), ['scnet', 'Flash', '1214', 'Pro'])
 })
 
 test('several pills share one model group and saving writes the grouped shape', async () => {

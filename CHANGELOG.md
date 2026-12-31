@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.1 - 2027-01-01
+
+### Fixed
+
+- The configuration page no longer stays on “Reading configuration…”. The `labels` schema
+  used a `transform` to fold legacy flat rules at load; schemastery serializes that
+  callback to the browser, and the second serialization performed by settings projection
+  dropped it, so client-side validation failed and the form never left its loading state.
+  The schema now accepts both shapes with a plain union, and both browser halves fold
+  legacy flat rules into model groups when they read the configuration.
+
+### Removed
+
+- The now-unused `labels.js` helper and its test; the fold lives in the two browser halves.
+
 ## 1.3.0 - 2027-01-01
 
 ### Changed
