@@ -120,6 +120,14 @@ The badge and page stylesheets are constants. `apply` installs the badge sheet i
 
 Both browser bundles open with `window.__ModuleLoader__.load({ id, factory })`, the only registration form Harness loads; `npm test` fails if either opening registration changes. `dsh.client.inject` only orders plugin activation; runtime dependencies are the imports a bundle declares itself.
 
+## Releasing
+
+Releases run through `.github/workflows/release.yml`: push a `v*` tag, or manually dispatch the `Release` workflow for an existing tag. The workflow runs the tests on Node 24, checks that the tag matches `package.json` version, and publishes with `npm publish` through npm Trusted Publishing (OIDC, no `NPM_TOKEN`).
+
+An existing tag can be published with `gh workflow run release.yml -f tag=v1.3.0`.
+
+To release, bump `package.json` version and `CHANGELOG.md`, commit, then create and push a `vX.Y.Z` tag. The `CI` workflow runs the tests on pushes to `main` and on pull requests. The package's Trusted Publisher on npm must be configured for this repository's `release.yml`.
+
 ## License
 
 MIT.

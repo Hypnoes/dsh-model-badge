@@ -120,6 +120,14 @@ dsh plugin --profile <名字> add dsh-model-badge
 
 两个浏览器 bundle 都以 `window.__ModuleLoader__.load({ id, factory })` 开头，这是 Harness 接收客户端代码的唯一注册形式；任一 bundle 的开头注册发生变化时 `npm test` 会失败。`dsh.client.inject` 只决定插件激活顺序；运行时依赖以 bundle 自身声明的 import 为准。
 
+## 发布
+
+发布走 `.github/workflows/release.yml`：推送 `v*` 标签，或在 Actions 里对已有标签手动触发 `Release` workflow。工作流会在 Node 24 上跑测试、校验标签与 `package.json` 的 version 一致，然后通过 npm Trusted Publishing（OIDC，不需要 `NPM_TOKEN`）执行 `npm publish`。
+
+已有标签可手动触发：`gh workflow run release.yml -f tag=v1.3.0`。
+
+发版时先更新 `package.json` 的 version 和 `CHANGELOG.md`，提交后打 `vX.Y.Z` 标签并推送。`CI` workflow 在 push 到 `main` 和 pull request 时运行测试。npm 包的 Trusted Publisher 设置里需要关联本仓库的 `release.yml`。
+
 ## 许可证
 
 MIT。
